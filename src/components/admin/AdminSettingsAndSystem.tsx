@@ -17,6 +17,7 @@ import type {
 } from '../../types.ts';
 import { apiFetch, downloadAuthenticatedFile, uploadImageFile } from '../../lib/api.ts';
 import { formatFileSize, ROLE_LABELS } from '../../lib/format.ts';
+import { BrandLogo } from '../ui/BrandLogo.tsx';
 
 export function AdminStudioSettings({
   studio,
@@ -104,7 +105,7 @@ export function AdminStudioSettings({
                 {form.logoUrl ? (
                   <img src={form.logoUrl} alt="Logo" className="max-h-full max-w-full object-contain" />
                 ) : (
-                  <span className="font-display text-sm text-[#C8A97E]">{form.name}</span>
+                  <BrandLogo name={form.name} size="xs" />
                 )}
               </div>
               <label className="inline-flex items-center gap-1.5 px-3 py-2 text-xs border border-[#2F2F3A] hover:border-[#C8A97E]/60 cursor-pointer">
@@ -171,6 +172,17 @@ export function AdminStudioSettings({
             <label className="block text-xs text-[#9A98A3] mb-1">Antelación mínima (min)</label>
             <input type="number" min={0} value={form.minAdvanceMinutes} onChange={(e) => setForm({ ...form, minAdvanceMinutes: Number(e.target.value) })} className="w-full bg-[#0E0E10] border border-[#2F2F3A] px-3 py-2 text-sm text-[#F4F3EF] font-mono tabular-nums" />
           </div>
+        </div>
+
+        <div>
+          <label className="block text-xs text-[#9A98A3] mb-1">Enlace de Google Maps</label>
+          <input
+            type="url"
+            placeholder="https://maps.app.goo.gl/..."
+            value={form.mapsUrl || ''}
+            onChange={(e) => setForm({ ...form, mapsUrl: e.target.value })}
+            className="w-full bg-[#0E0E10] border border-[#2F2F3A] px-3 py-2 text-sm text-[#F4F3EF]"
+          />
         </div>
 
         <div>

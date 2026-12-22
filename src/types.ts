@@ -34,6 +34,7 @@ export interface StudioSettings {
   email: string;
   website: string;
   instagram: string;
+  mapsUrl?: string;
   logoUrl: string;
   heroImageUrl: string;
   currency: string;

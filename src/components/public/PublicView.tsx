@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { ArrowRight, Calendar, Clock, MapPin, Menu, Phone, X } from 'lucide-react';
+import { ArrowRight, Calendar, Clock, ExternalLink, MapPin, Menu, Phone, X } from 'lucide-react';
 import type { PublicCatalogResponse, Service } from '../../types.ts';
 import {
   DAY_NAMES_ES,
@@ -9,6 +9,17 @@ import {
   getPrimaryServiceImage,
 } from '../../lib/format.ts';
 import { ImageWithFallback } from '../ui/ImageWithFallback.tsx';
+import { BrandLogo } from '../ui/BrandLogo.tsx';
+
+const DEFAULT_MAPS_URL = 'https://maps.app.goo.gl/ojsTi8Khqo4fHnWv9';
+const OSM_EMBED_URL =
+  'https://www.openstreetmap.org/export/embed.html?bbox=2.1858%2C41.3770%2C2.1922%2C41.3812&layer=mapnik&marker=41.3790586%2C2.189049';
+
+function safeExternalUrl(url: string | undefined, fallback: string): string {
+  const trimmed = (url || '').trim();
+  if (/^https?:\/\//i.test(trimmed)) return trimmed;
+  return fallback;
+}
 
 interface PublicViewProps {
   catalog: PublicCatalogResponse;
@@ -38,32 +49,23 @@ export function PublicView({ catalog, onBookService, onOpenAdmin }: PublicViewPr
     return map;
   }, [chairs]);
 
+  const mapsHref = safeExternalUrl(studio.mapsUrl, DEFAULT_MAPS_URL);
+
   return (
     <div className="min-h-screen bg-[#0E0E10] text-[#F4F3EF] flex flex-col">
-      {/* Top Bar Contract: exactly 3 zones (wordmark | 4 single-line links | 1 primary CTA) */}
+      {/* Top Bar Contract: exactly 3 zones (wordmark | 3 single-line links | 1 primary CTA) */}
       <header className="sticky top-0 z-40 border-b border-[#272730] bg-[#0E0E10]/95 backdrop-blur-md">
-        <div className="max-w-[1280px] mx-auto px-6 h-16 flex items-center justify-between gap-8">
-          {/* Zone 1: Brand Wordmark */}
+        <div className="max-w-[1280px] mx-auto px-6 h-18 flex items-center justify-between gap-8">
+          {/* Zone 1: Brand Wordmark matching physical storefront sign */}
           <a
             href="#inicio"
-            className="flex items-center gap-2.5 text-[#F4F3EF] whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C8A97E]"
+            className="flex items-center whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C8A97E]"
           >
-            {studio.logoUrl ? (
-              <img
-                src={studio.logoUrl}
-                alt={studio.name}
-                referrerPolicy="no-referrer"
-                className="h-7 w-auto object-contain"
-              />
-            ) : (
-              <span className="font-display text-2xl font-semibold tracking-tight">
-                {studio.name}
-              </span>
-            )}
+            <BrandLogo name={studio.name} logoUrl={studio.logoUrl} size="sm" />
           </a>
 
-          {/* Zone 2: 4 clean single-line text links */}
-          <nav className="hidden md:flex items-center gap-7 text-sm font-medium text-[#A9A7B2]">
+          {/* Zone 2: 3 clean single-line text links */}
+          <nav className="hidden md:flex items-center gap-8 text-sm font-medium text-[#A9A7B2]">
             <a
               href="#servicios"
               className="hover:text-[#F4F3EF] transition-colors whitespace-nowrap shrink-0"
@@ -77,18 +79,11 @@ export function PublicView({ catalog, onBookService, onOpenAdmin }: PublicViewPr
               Barberos
             </a>
             <a
-              href="#estudio"
+              href="#ubicacion"
               className="hover:text-[#F4F3EF] transition-colors whitespace-nowrap shrink-0"
             >
-              Estudio
+              Ubicación
             </a>
-            <button
-              type="button"
-              onClick={onOpenAdmin}
-              className="hover:text-[#F4F3EF] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              Admin
-            </button>
           </nav>
 
           {/* Zone 3: 1 primary CTA */}
@@ -111,7 +106,7 @@ export function PublicView({ catalog, onBookService, onOpenAdmin }: PublicViewPr
           </div>
         </div>
 
-        {/* Mobile navigation drawer */}
+        {/* Mobile navigation drawer (no Admin button — hidden in footer) */}
         {mobileMenuOpen && (
           <nav className="md:hidden border-t border-[#272730] bg-[#151519] px-6 py-4 flex flex-col gap-3 text-sm font-medium">
             <a
@@ -129,22 +124,12 @@ export function PublicView({ catalog, onBookService, onOpenAdmin }: PublicViewPr
               Barberos
             </a>
             <a
-              href="#estudio"
+              href="#ubicacion"
               onClick={() => setMobileMenuOpen(false)}
               className="py-1.5 text-[#F4F3EF]"
             >
-              Estudio
+              Ubicación
             </a>
-            <button
-              type="button"
-              onClick={() => {
-                setMobileMenuOpen(false);
-                onOpenAdmin();
-              }}
-              className="py-1.5 text-left text-[#C8A97E] cursor-pointer"
-            >
-              Panel Super Admin
-            </button>
           </nav>
         )}
       </header>
@@ -154,12 +139,15 @@ export function PublicView({ catalog, onBookService, onOpenAdmin }: PublicViewPr
         <section className="relative border-b border-[#272730]">
           <div className="max-w-[1280px] mx-auto grid grid-cols-1 lg:grid-cols-12 items-stretch">
             <div className="lg:col-span-5 px-6 lg:px-10 py-14 lg:py-20 flex flex-col justify-center gap-6">
-              <p className="text-xs font-medium tracking-wider text-[#C8A97E]">
-                {studio.city} · Solo con cita previa
-              </p>
+              <div className="space-y-4">
+                <BrandLogo name={studio.name} logoUrl={studio.logoUrl} size="lg" className="w-fit" />
+                <p className="text-xs font-medium tracking-wider text-[#C8A97E]">
+                  {studio.city || 'Barcelona'} · Solo con cita previa
+                </p>
+              </div>
               <h1
-                className="font-display font-semibold text-[#F4F3EF] leading-[1.05]"
-                style={{ fontSize: 'clamp(2.5rem, 4.2vw, 4rem)', textWrap: 'balance' }}
+                className="font-display font-semibold text-[#F4F3EF] leading-[1.08]"
+                style={{ fontSize: 'clamp(2rem, 3.2vw, 3.1rem)', textWrap: 'balance' }}
               >
                 {studio.tagline || 'Precisión arquitectónica en cada corte'}
               </h1>
@@ -388,60 +376,107 @@ export function PublicView({ catalog, onBookService, onOpenAdmin }: PublicViewPr
         </section>
 
         {/* Studio Hours & Location */}
-        <section id="estudio" className="border-t border-[#272730] max-w-[1280px] mx-auto px-6 py-16 lg:py-22">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-12">
-            <div className="lg:col-span-5">
-              <p className="text-xs text-[#C8A97E] mb-2">Ubicación y contacto</p>
-              <h2 className="font-display text-3xl font-semibold text-[#F4F3EF]">
-                Visita {studio.name}
-              </h2>
-              <div className="mt-6 space-y-4 text-sm text-[#A9A7B2]">
-                <div className="flex items-start gap-3">
-                  <MapPin className="w-4 h-4 text-[#C8A97E] mt-0.5 shrink-0" />
-                  <span>
-                    {studio.address}
-                    {studio.city ? `, ${studio.city}` : ''}
-                  </span>
+        <section id="ubicacion" className="border-t border-[#272730] max-w-[1280px] mx-auto px-6 py-16 lg:py-22">
+          <div id="estudio" className="grid grid-cols-1 lg:grid-cols-12 gap-12">
+            <div className="lg:col-span-5 flex flex-col justify-between gap-8">
+              <div>
+                <p className="text-xs text-[#C8A97E] mb-2">Ubicación y contacto</p>
+                <h2 className="font-display text-3xl font-semibold text-[#F4F3EF]">
+                  Visita {studio.name}
+                </h2>
+                <div className="mt-6 space-y-4 text-sm text-[#A9A7B2]">
+                  <div className="flex items-start gap-3">
+                    <MapPin className="w-4 h-4 text-[#C8A97E] mt-0.5 shrink-0" />
+                    <span>
+                      {studio.address}
+                      {studio.city ? `, ${studio.city}` : ''}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-3">
+                    <Phone className="w-4 h-4 text-[#C8A97E] shrink-0" />
+                    <span className="font-mono tabular-nums">{studio.phone}</span>
+                  </div>
+                  <div className="flex items-center gap-3">
+                    <Clock className="w-4 h-4 text-[#C8A97E] shrink-0" />
+                    <span>{studio.email}</span>
+                  </div>
                 </div>
-                <div className="flex items-center gap-3">
-                  <Phone className="w-4 h-4 text-[#C8A97E] shrink-0" />
-                  <span className="font-mono tabular-nums">{studio.phone}</span>
+
+                <div className="mt-6">
+                  <a
+                    href={mapsHref}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-2 px-5 py-2.5 text-xs font-semibold text-[#0E0E10] bg-[#C8A97E] hover:bg-[#D6BC96] transition-colors whitespace-nowrap shrink-0"
+                  >
+                    <MapPin className="w-3.5 h-3.5" />
+                    <span>Abrir en Google Maps</span>
+                    <ExternalLink className="w-3.5 h-3.5" />
+                  </a>
                 </div>
-                <div className="flex items-center gap-3">
-                  <Clock className="w-4 h-4 text-[#C8A97E] shrink-0" />
-                  <span>{studio.email}</span>
+
+                {studio.cancellationPolicy && (
+                  <p className="mt-6 pt-6 border-t border-[#272730] text-xs leading-relaxed text-[#9A98A3]">
+                    {studio.cancellationPolicy}
+                  </p>
+                )}
+              </div>
+
+              <div>
+                <p className="text-xs text-[#C8A97E] mb-3">Horario general</p>
+                <div className="border-t border-[#272730]">
+                  {DAY_ORDER.map((dow) => {
+                    const day = studio.schedule.find((d) => d.dayOfWeek === dow);
+                    return (
+                      <div
+                        key={dow}
+                        className="flex items-center justify-between py-2.5 border-b border-[#272730] text-xs"
+                      >
+                        <span className="text-[#F4F3EF]">{DAY_NAMES_ES[dow]}</span>
+                        <span className="font-mono text-[11px] text-[#A9A7B2] tabular-nums">
+                          {day && day.enabled
+                            ? `${day.openTime} – ${day.closeTime}${
+                                day.breakStart && day.breakEnd
+                                  ? ` · ${day.breakStart}–${day.breakEnd}`
+                                  : ''
+                              }`
+                            : 'Cerrado'}
+                        </span>
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
-              {studio.cancellationPolicy && (
-                <p className="mt-6 pt-6 border-t border-[#272730] text-xs leading-relaxed text-[#9A98A3]">
-                  {studio.cancellationPolicy}
-                </p>
-              )}
             </div>
 
-            <div className="lg:col-span-7">
-              <p className="text-xs text-[#C8A97E] mb-4">Horario general</p>
-              <div className="border-t border-[#272730]">
-                {DAY_ORDER.map((dow) => {
-                  const day = studio.schedule.find((d) => d.dayOfWeek === dow);
-                  return (
-                    <div
-                      key={dow}
-                      className="flex items-center justify-between py-3.5 border-b border-[#272730] text-sm"
-                    >
-                      <span className="text-[#F4F3EF]">{DAY_NAMES_ES[dow]}</span>
-                      <span className="font-mono text-xs text-[#A9A7B2] tabular-nums">
-                        {day && day.enabled
-                          ? `${day.openTime} – ${day.closeTime}${
-                              day.breakStart && day.breakEnd
-                                ? ` · Descanso ${day.breakStart}–${day.breakEnd}`
-                                : ''
-                            }`
-                          : 'Cerrado'}
-                      </span>
-                    </div>
-                  );
-                })}
+            <div className="lg:col-span-7 flex flex-col">
+              <div className="flex-1 min-h-[360px] lg:min-h-[460px] bg-[#151519] border border-[#272730] overflow-hidden flex flex-col">
+                <div className="flex-1 relative bg-[#121216]">
+                  <iframe
+                    title={`Mapa de ubicación de ${studio.name}`}
+                    src={OSM_EMBED_URL}
+                    loading="lazy"
+                    referrerPolicy="no-referrer-when-downgrade"
+                    className="w-full h-full min-h-[320px] border-0 grayscale invert-[90%] contrast-[95%] hue-rotate-180 opacity-85 hover:opacity-100 transition-opacity"
+                  />
+                </div>
+                <div className="px-5 py-3.5 bg-[#121216] border-t border-[#272730] flex flex-wrap items-center justify-between gap-3 text-xs">
+                  <div className="flex items-center gap-2 text-[#A9A7B2]">
+                    <MapPin className="w-3.5 h-3.5 text-[#C8A97E] shrink-0" />
+                    <span>
+                      La Barceloneta · {studio.address}
+                    </span>
+                  </div>
+                  <a
+                    href={mapsHref}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 text-[#C8A97E] hover:text-[#D6BC96] transition-colors whitespace-nowrap shrink-0"
+                  >
+                    <span>Cómo llegar</span>
+                    <ExternalLink className="w-3 h-3" />
+                  </a>
+                </div>
               </div>
             </div>
           </div>
@@ -449,20 +484,36 @@ export function PublicView({ catalog, onBookService, onOpenAdmin }: PublicViewPr
       </main>
 
       <footer className="border-t border-[#272730] bg-[#0B0B0D]">
-        <div className="max-w-[1280px] mx-auto px-6 py-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-[#9A98A3]">
-          <span>
-            © {new Date().getFullYear()} {studio.name} · {studio.city}
-          </span>
-          <div className="flex items-center gap-6">
-            <span>{studio.instagram}</span>
-            <button
-              type="button"
-              onClick={onOpenAdmin}
-              className="hover:text-[#F4F3EF] transition-colors cursor-pointer"
-            >
-              Acceso administración
-            </button>
+        <div className="max-w-[1280px] mx-auto px-6 py-8 flex flex-col sm:flex-row items-center justify-between gap-5">
+          <div className="flex flex-col sm:flex-row items-center gap-4 sm:gap-6">
+            <BrandLogo name={studio.name} logoUrl={studio.logoUrl} size="sm" />
+            <span className="text-xs text-[#9A98A3]">
+              © {new Date().getFullYear()} {studio.name} · {studio.city}
+            </span>
           </div>
+          <div className="flex items-center gap-5 text-xs text-[#9A98A3]">
+            <span>{studio.instagram}</span>
+            <a
+              href={mapsHref}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="hover:text-[#F4F3EF] transition-colors"
+            >
+              Ubicación
+            </a>
+          </div>
+        </div>
+        {/* Discreet hidden admin access tucked at the very bottom corner */}
+        <div className="max-w-[1280px] mx-auto px-6 pb-2 flex justify-end">
+          <button
+            type="button"
+            onClick={onOpenAdmin}
+            aria-label="Acceso administración"
+            title="Acceso administración"
+            className="text-[10px] tracking-[0.18em] text-[#282830] hover:text-[#8E8C98] focus-visible:text-[#C8A97E] focus-visible:outline-none transition-colors cursor-pointer select-none px-1 py-0.5"
+          >
+            · admin
+          </button>
         </div>
       </footer>
     </div>

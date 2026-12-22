@@ -130,6 +130,13 @@ function sanitizeImageUrl(url: string): string {
   return '';
 }
 
+function sanitizeExternalUrl(url: string): string {
+  const trimmed = (url || '').trim();
+  if (!trimmed) return '';
+  if (/^https?:\/\//i.test(trimmed)) return trimmed;
+  return '';
+}
+
 async function startServer(): Promise<void> {
   ensureUploadDirs();
   const app = express();
@@ -911,6 +918,7 @@ async function startServer(): Promise<void> {
         email: z.string().trim().max(160).default(''),
         website: z.string().trim().max(200).default(''),
         instagram: z.string().trim().max(120).default(''),
+        mapsUrl: z.string().trim().max(500).optional().default(''),
         logoUrl: z.string().trim().max(400).default(''),
         heroImageUrl: z.string().trim().max(400).default(''),
         currency: z.string().trim().max(10).default('EUR'),
@@ -931,6 +939,7 @@ async function startServer(): Promise<void> {
       const studio = await mutateDb((state) => {
         state.studio = {
           ...parsed.data,
+          mapsUrl: sanitizeExternalUrl(parsed.data.mapsUrl),
           logoUrl: sanitizeImageUrl(parsed.data.logoUrl),
           heroImageUrl: sanitizeImageUrl(parsed.data.heroImageUrl) || state.studio.heroImageUrl,
         };

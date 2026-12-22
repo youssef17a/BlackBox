@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import type { AdminBootstrapResponse, AdminUser } from '../../types.ts';
 import { apiFetch, setAuthToken } from '../../lib/api.ts';
+import { BrandLogo } from '../ui/BrandLogo.tsx';
 
 interface AdminAuthGateProps {
   bootstrap: AdminBootstrapResponse;
@@ -183,6 +184,10 @@ export function AdminAuthGate({
           <ArrowLeft className="w-3.5 h-3.5" />
           <span>Volver a {bootstrap.studioName}</span>
         </button>
+
+        <div className="mb-6 flex justify-center">
+          <BrandLogo name={bootstrap.studioName} logoUrl={bootstrap.logoUrl} size="md" />
+        </div>
 
         <div className="bg-[#151519] border border-[#272730] p-8">
           {/* STAGE 1: Credentials (Register or Login) */}

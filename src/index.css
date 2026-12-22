@@ -2,6 +2,7 @@
 
 @theme {
   --font-display: "Cormorant Garamond", Georgia, serif;
+  --font-gothic: "UnifrakturMaguntia", "Old English Text MT", Georgia, serif;
   --font-sans: "Manrope", system-ui, -apple-system, sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, monospace;
   --color-obsidian: #0e0e10;

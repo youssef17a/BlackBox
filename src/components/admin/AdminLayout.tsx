@@ -29,6 +29,7 @@ import type {
 } from '../../types.ts';
 import { apiFetch, clearAuthToken } from '../../lib/api.ts';
 import { ROLE_LABELS } from '../../lib/format.ts';
+import { BrandLogo } from '../ui/BrandLogo.tsx';
 import { AdminDashboard } from './AdminDashboard.tsx';
 import { AdminCalendar } from './AdminCalendar.tsx';
 import { AdminServices } from './AdminServices.tsx';
@@ -155,9 +156,7 @@ export function AdminLayout({
       {/* Desktop Sidebar */}
       <aside className="hidden lg:flex w-[256px] shrink-0 flex-col border-r border-[#272730] bg-[#121216] sticky top-0 h-screen">
         <div className="h-16 px-6 flex items-center border-b border-[#272730]">
-          <span className="font-display text-xl font-semibold text-[#F4F3EF] truncate">
-            {studio?.name || 'BlackBox Studio'}
-          </span>
+          <BrandLogo name={studio?.name || 'BlackBox Studio'} logoUrl={studio?.logoUrl} size="xs" />
         </div>
 
         <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-1">
@@ -213,9 +212,7 @@ export function AdminLayout({
         <div className="fixed inset-0 z-50 lg:hidden flex">
           <div className="w-64 bg-[#121216] border-r border-[#272730] flex flex-col h-full">
             <div className="h-16 px-5 flex items-center justify-between border-b border-[#272730]">
-              <span className="font-display text-lg font-semibold text-[#F4F3EF]">
-                {studio?.name || 'BlackBox Studio'}
-              </span>
+              <BrandLogo name={studio?.name || 'BlackBox Studio'} logoUrl={studio?.logoUrl} size="xs" />
               <button type="button" onClick={() => setMobileOpen(false)} className="text-[#9A98A3]">
                 <X className="w-5 h-5" />
               </button>
