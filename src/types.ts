@@ -1,0 +1,273 @@
+export type AppointmentStatus =
+  | 'confirmed'
+  | 'pending'
+  | 'completed'
+  | 'cancelled'
+  | 'no_show';
+
+export type AdminRole = 'super_admin' | 'manager' | 'barber';
+
+export type SmtpSecurity = 'ssl' | 'starttls' | 'tls' | 'none';
+
+export type EmailTemplateKey =
+  | 'client_confirmed'
+  | 'admin_new'
+  | 'appointment_updated'
+  | 'appointment_cancelled';
+
+export interface ScheduleDay {
+  dayOfWeek: number; // 0 = Domingo, 1 = Lunes, ... 6 = Sábado
+  enabled: boolean;
+  openTime: string; // "09:30"
+  closeTime: string; // "20:00"
+  breakStart: string; // "" or "14:00"
+  breakEnd: string; // "" or "15:00"
+}
+
+export interface StudioSettings {
+  name: string;
+  tagline: string;
+  description: string;
+  address: string;
+  city: string;
+  phone: string;
+  email: string;
+  website: string;
+  instagram: string;
+  logoUrl: string;
+  heroImageUrl: string;
+  currency: string;
+  currencySymbol: string;
+  slotIntervalMinutes: number;
+  minAdvanceMinutes: number;
+  maxAdvanceDays: number;
+  cancellationPolicy: string;
+  timezone: string;
+  schedule: ScheduleDay[];
+}
+
+export interface Category {
+  id: string;
+  name: string;
+  description: string;
+  sortOrder: number;
+  active: boolean;
+}
+
+export interface ServiceImage {
+  id: string;
+  url: string;
+  thumbnailUrl: string;
+  alt: string;
+  isPrimary: boolean;
+  sortOrder: number;
+  sizeBytes?: number;
+  uploadedAt: string;
+}
+
+export interface Service {
+  id: string;
+  name: string;
+  description: string;
+  priceCents: number;
+  durationMinutes: number;
+  categoryId: string;
+  barberIds: string[];
+  active: boolean;
+  sortOrder: number;
+  images: ServiceImage[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface Chair {
+  id: string;
+  code: string;
+  name: string;
+  description: string;
+  active: boolean;
+  sortOrder: number;
+}
+
+export interface Barber {
+  id: string;
+  name: string;
+  specialty: string;
+  bio: string;
+  phone: string;
+  email: string;
+  avatarUrl: string;
+  chairId: string | null;
+  active: boolean;
+  sortOrder: number;
+  useCustomSchedule: boolean;
+  schedule: ScheduleDay[];
+}
+
+export interface Holiday {
+  id: string;
+  startDate: string; // YYYY-MM-DD
+  endDate: string; // YYYY-MM-DD
+  label: string;
+  scope: 'studio' | 'barber';
+  barberId: string | null;
+  createdAt: string;
+}
+
+export interface AdminUser {
+  id: string;
+  name: string;
+  email: string;
+  role: AdminRole;
+  active: boolean;
+  barberId: string | null;
+  mfaEnabled: boolean;
+  createdAt: string;
+  lastLoginAt: string | null;
+}
+
+export interface Client {
+  id: string;
+  firstName: string;
+  lastName: string;
+  phone: string;
+  email: string;
+  notes: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AppointmentServiceSnapshot {
+  name: string;
+  description: string;
+  priceCents: number;
+  durationMinutes: number;
+  imageUrl: string;
+  categoryName: string;
+}
+
+export interface Appointment {
+  id: string;
+  code: string;
+  clientId: string;
+  clientFirstName: string;
+  clientLastName: string;
+  clientPhone: string;
+  clientEmail: string;
+  serviceId: string;
+  serviceSnapshot: AppointmentServiceSnapshot;
+  barberId: string;
+  barberName: string;
+  chairId: string;
+  chairName: string;
+  date: string; // YYYY-MM-DD
+  startTime: string; // HH:MM
+  endTime: string; // HH:MM
+  startMinutes: number;
+  endMinutes: number;
+  status: AppointmentStatus;
+  notes: string;
+  source: 'web' | 'admin';
+  emailStatus?: string;
+  createdAt: string;
+  updatedAt: string;
+  updatedByName: string;
+}
+
+export interface SmtpConfigPublic {
+  enabled: boolean;
+  host: string;
+  port: number;
+  security: SmtpSecurity;
+  requireAuth: boolean;
+  username: string;
+  hasPassword: boolean;
+  fromEmail: string;
+  fromName: string;
+  replyTo: string;
+  adminNotifyEmail: string;
+  errorNotifyEmail: string;
+  notifyOnCreate: boolean;
+  notifyOnUpdate: boolean;
+  notifyOnCancel: boolean;
+  notifyOnBarberChange: boolean;
+  notifyOnReschedule: boolean;
+  lastTestAt: string | null;
+  lastTestStatus: 'success' | 'error' | null;
+  lastTestMessage: string | null;
+  updatedAt: string;
+}
+
+export interface EmailTemplate {
+  key: EmailTemplateKey;
+  name: string;
+  description: string;
+  subject: string;
+  heading: string;
+  bodyIntro: string;
+  footerNote: string;
+  active: boolean;
+  updatedAt: string;
+}
+
+export interface AuditLogEntry {
+  id: string;
+  timestamp: string;
+  actorName: string;
+  actorEmail: string;
+  actorRole: string;
+  action: string;
+  entityType: string;
+  entityId: string;
+  summary: string;
+}
+
+export interface BackupInfo {
+  filename: string;
+  createdAt: string;
+  sizeBytes: number;
+  appointmentsCount: number;
+  clientsCount: number;
+  servicesCount: number;
+}
+
+export interface AvailableSlot {
+  time: string;
+  endTime: string;
+  barberId: string;
+  barberName: string;
+  chairId: string;
+  chairName: string;
+}
+
+export interface PublicCatalogResponse {
+  studio: StudioSettings;
+  categories: Category[];
+  services: Service[];
+  barbers: Barber[];
+  chairs: Chair[];
+  holidays: Holiday[];
+}
+
+export interface AdminStatsResponse {
+  todayAppointments: number;
+  upcomingAppointments: number;
+  completedMonth: number;
+  cancelledMonth: number;
+  noShowMonth: number;
+  estimatedRevenueMonthCents: number;
+  totalClients: number;
+  activeServices: number;
+  activeBarbers: number;
+  activeChairs: number;
+  recentAudit: AuditLogEntry[];
+  nextAppointments: Appointment[];
+  topServices: Array<{ name: string; count: number; revenueCents: number }>;
+  barberLoad: Array<{ barberId: string; barberName: string; count: number }>;
+}
+
+export interface AdminBootstrapResponse {
+  needsSetup: boolean;
+  studioName: string;
+  logoUrl: string;
+}

@@ -1,0 +1,480 @@
+import { useEffect, useState } from 'react';
+import {
+  Download,
+  HardDrive,
+  ImagePlus,
+  Loader2,
+  RotateCcw,
+  Trash2,
+} from 'lucide-react';
+import type {
+  AdminRole,
+  AdminUser,
+  AuditLogEntry,
+  BackupInfo,
+  Barber,
+  StudioSettings,
+} from '../../types.ts';
+import { apiFetch, downloadAuthenticatedFile, uploadImageFile } from '../../lib/api.ts';
+import { formatFileSize, ROLE_LABELS } from '../../lib/format.ts';
+
+export function AdminStudioSettings({
+  studio,
+  onSaved,
+}: {
+  studio: StudioSettings;
+  onSaved: () => Promise<void>;
+}) {
+  const [form, setForm] = useState<StudioSettings>(studio);
+  const [saving, setSaving] = useState(false);
+  const [uploadingLogo, setUploadingLogo] = useState(false);
+  const [uploadingHero, setUploadingHero] = useState(false);
+  const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+
+  useEffect(() => {
+    setForm(studio);
+  }, [studio]);
+
+  async function handleUpload(kind: 'logo' | 'hero', file: File) {
+    if (kind === 'logo') setUploadingLogo(true);
+    else setUploadingHero(true);
+    setFeedback(null);
+    try {
+      const res = await uploadImageFile(file, kind);
+      setForm((prev) => ({
+        ...prev,
+        [kind === 'logo' ? 'logoUrl' : 'heroImageUrl']: res.url,
+      }));
+      setFeedback({ type: 'ok', text: 'Imagen optimizada y guardada localmente en el servidor. Pulsa Guardar para publicar.' });
+    } catch (err) {
+      setFeedback({ type: 'err', text: err instanceof Error ? err.message : 'Error subiendo imagen.' });
+    } finally {
+      if (kind === 'logo') setUploadingLogo(false);
+      else setUploadingHero(false);
+    }
+  }
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setSaving(true);
+    setFeedback(null);
+    try {
+      await apiFetch('/api/admin/studio', {
+        method: 'PUT',
+        body: JSON.stringify(form),
+      });
+      await onSaved();
+      setFeedback({ type: 'ok', text: 'Datos generales de BlackBox Studio actualizados.' });
+    } catch (err) {
+      setFeedback({ type: 'err', text: err instanceof Error ? err.message : 'Error guardando configuración.' });
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <h1 className="font-display text-3xl font-semibold text-[#F4F3EF]">
+          Datos generales e identidad
+        </h1>
+        <p className="mt-1 text-sm text-[#9A98A3]">
+          Personaliza nombre, logotipo, fotografía principal, contacto, divisa y reglas de reserva.
+        </p>
+      </div>
+
+      {feedback && (
+        <div
+          className={`p-3 border text-xs ${
+            feedback.type === 'ok'
+              ? 'border-[#16A34A]/45 bg-[#16A34A]/10 text-[#7DD3A2]'
+              : 'border-[#DC2626]/45 bg-[#DC2626]/10 text-[#F09A9A]'
+          }`}
+        >
+          {feedback.text}
+        </div>
+      )}
+
+      <form onSubmit={handleSubmit} className="bg-[#151519] border border-[#272730] p-6 space-y-5">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pb-4 border-b border-[#272730]">
+          <div className="space-y-2">
+            <div className="text-xs text-[#9A98A3]">Logotipo del estudio</div>
+            <div className="flex items-center gap-3">
+              <div className="h-12 w-32 bg-[#0E0E10] border border-[#272730] flex items-center justify-center overflow-hidden px-2">
+                {form.logoUrl ? (
+                  <img src={form.logoUrl} alt="Logo" className="max-h-full max-w-full object-contain" />
+                ) : (
+                  <span className="font-display text-sm text-[#C8A97E]">{form.name}</span>
+                )}
+              </div>
+              <label className="inline-flex items-center gap-1.5 px-3 py-2 text-xs border border-[#2F2F3A] hover:border-[#C8A97E]/60 cursor-pointer">
+                {uploadingLogo ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <ImagePlus className="w-3.5 h-3.5" />}
+                <span>Subir logo</span>
+                <input type="file" accept="image/*" className="hidden" onChange={(e) => e.target.files?.[0] && handleUpload('logo', e.target.files[0])} />
+              </label>
+            </div>
+          </div>
+
+          <div className="space-y-2">
+            <div className="text-xs text-[#9A98A3]">Imagen principal (portada)</div>
+            <div className="flex items-center gap-3">
+              <div className="h-12 w-24 bg-[#0E0E10] border border-[#272730] overflow-hidden">
+                <img src={form.heroImageUrl} alt="Portada" className="w-full h-full object-cover" />
+              </div>
+              <label className="inline-flex items-center gap-1.5 px-3 py-2 text-xs border border-[#2F2F3A] hover:border-[#C8A97E]/60 cursor-pointer">
+                {uploadingHero ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <ImagePlus className="w-3.5 h-3.5" />}
+                <span>Cambiar portada</span>
+                <input type="file" accept="image/*" className="hidden" onChange={(e) => e.target.files?.[0] && handleUpload('hero', e.target.files[0])} />
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div>
+            <label className="block text-xs text-[#9A98A3] mb-1">Nombre del estudio</label>
+            <input required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className="w-full bg-[#0E0E10] border border-[#2F2F3A] px-3 py-2 text-sm text-[#F4F3EF]" />
+          </div>
+          <div>
+            <label className="block text-xs text-[#9A98A3] mb-1">Lema principal</label>
+            <input value={form.tagline} onChange={(e) => setForm({ ...form, tagline: e.target.value })} className="w-full bg-[#0E0E10] border border-[#2F2F3A] px-3 py-2 text-sm text-[#F4F3EF]" />
+          </div>
+        </div>
+
+        <div>
+          <label className="block text-xs text-[#9A98A3] mb-1">Descripción pública</label>
+          <textarea rows={2} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} className="w-full bg-[#0E0E10] border border-[#2F2F3A] px-3 py-2 text-sm text-[#F4F3EF]" />
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div>
+            <label className="block text-xs text-[#9A98A3] mb-1">Dirección</label>
+            <input value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} className="w-full bg-[#0E0E10] border border-[#2F2F3A] px-3 py-2 text-sm text-[#F4F3EF]" />
+          </div>
+          <div>
+            <label className="block text-xs text-[#9A98A3] mb-1">Ciudad</label>
+            <input value={form.city} onChange={(e) => setForm({ ...form, city: e.target.value })} className="w-full bg-[#0E0E10] border border-[#2F2F3A] px-3 py-2 text-sm text-[#F4F3EF]" />
+          </div>
+          <div>
+            <label className="block text-xs text-[#9A98A3] mb-1">Teléfono</label>
+            <input value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} className="w-full bg-[#0E0E10] border border-[#2F2F3A] px-3 py-2 text-sm text-[#F4F3EF] font-mono" />
+          </div>
+          <div>
+            <label className="block text-xs text-[#9A98A3] mb-1">Correo de contacto</label>
+            <input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} className="w-full bg-[#0E0E10] border border-[#2F2F3A] px-3 py-2 text-sm text-[#F4F3EF]" />
+          </div>
+          <div>
+            <label className="block text-xs text-[#9A98A3] mb-1">Intervalo entre turnos (min)</label>
+            <input type="number" min={5} max={120} value={form.slotIntervalMinutes} onChange={(e) => setForm({ ...form, slotIntervalMinutes: Number(e.target.value) })} className="w-full bg-[#0E0E10] border border-[#2F2F3A] px-3 py-2 text-sm text-[#F4F3EF] font-mono tabular-nums" />
+          </div>
+          <div>
+            <label className="block text-xs text-[#9A98A3] mb-1">Antelación mínima (min)</label>
+            <input type="number" min={0} value={form.minAdvanceMinutes} onChange={(e) => setForm({ ...form, minAdvanceMinutes: Number(e.target.value) })} className="w-full bg-[#0E0E10] border border-[#2F2F3A] px-3 py-2 text-sm text-[#F4F3EF] font-mono tabular-nums" />
+          </div>
+        </div>
+
+        <div>
+          <label className="block text-xs text-[#9A98A3] mb-1">Política de cancelación</label>
+          <textarea rows={2} value={form.cancellationPolicy} onChange={(e) => setForm({ ...form, cancellationPolicy: e.target.value })} className="w-full bg-[#0E0E10] border border-[#2F2F3A] px-3 py-2 text-sm text-[#F4F3EF]" />
+        </div>
+
+        <div className="pt-2 flex justify-end">
+          <button type="submit" disabled={saving} className="inline-flex items-center gap-2 px-5 py-2.5 text-xs font-semibold text-[#0E0E10] bg-[#C8A97E] hover:bg-[#D6BC96] cursor-pointer">
+            {saving && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+            <span>Guardar configuración general</span>
+          </button>
+        </div>
+      </form>
+    </div>
+  );
+}
+
+export function AdminUsers({ barbers, currentUserId }: { barbers: Barber[]; currentUserId: string }) {
+  const [users, setUsers] = useState<AdminUser[]>([]);
+  const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [role, setRole] = useState<AdminRole>('manager');
+  const [barberId, setBarberId] = useState('');
+  const [feedback, setFeedback] = useState('');
+
+  async function load() {
+    const res = await apiFetch<{ users: AdminUser[] }>('/api/admin/users');
+    setUsers(res.users);
+  }
+
+  useEffect(() => {
+    load().catch(() => undefined);
+  }, []);
+
+  async function handleCreate(e: React.FormEvent) {
+    e.preventDefault();
+    setFeedback('');
+    try {
+      await apiFetch('/api/admin/users', {
+        method: 'POST',
+        body: JSON.stringify({
+          name,
+          email,
+          password,
+          role,
+          active: true,
+          barberId: barberId || null,
+        }),
+      });
+      setName('');
+      setEmail('');
+      setPassword('');
+      await load();
+    } catch (err) {
+      setFeedback(err instanceof Error ? err.message : 'Error creando usuario.');
+    }
+  }
+
+  async function handleDelete(id: string) {
+    if (!confirm('¿Eliminar este usuario administrador?')) return;
+    try {
+      await apiFetch(`/api/admin/users/${id}`, { method: 'DELETE' });
+      await load();
+    } catch (err) {
+      setFeedback(err instanceof Error ? err.message : 'Error eliminando usuario.');
+    }
+  }
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <h1 className="font-display text-3xl font-semibold text-[#F4F3EF]">
+          Usuarios y permisos
+        </h1>
+        <p className="mt-1 text-sm text-[#9A98A3]">
+          Gestiona cuentas de Super Admin, encargados y barberos.
+        </p>
+      </div>
+
+      {feedback && (
+        <div className="p-3 border border-[#DC2626]/45 bg-[#DC2626]/10 text-xs text-[#F09A9A]">
+          {feedback}
+        </div>
+      )}
+
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <form onSubmit={handleCreate} className="lg:col-span-5 bg-[#151519] border border-[#272730] p-5 space-y-3 h-fit">
+          <h2 className="text-sm font-semibold text-[#F4F3EF] mb-2">Crear usuario</h2>
+          <input required placeholder="Nombre completo" value={name} onChange={(e) => setName(e.target.value)} className="w-full bg-[#0E0E10] border border-[#2F2F3A] px-3 py-2 text-sm text-[#F4F3EF]" />
+          <input required type="email" placeholder="Correo electrónico" value={email} onChange={(e) => setEmail(e.target.value)} className="w-full bg-[#0E0E10] border border-[#2F2F3A] px-3 py-2 text-sm text-[#F4F3EF]" />
+          <input required type="password" minLength={6} placeholder="Contraseña (mín. 6)" value={password} onChange={(e) => setPassword(e.target.value)} className="w-full bg-[#0E0E10] border border-[#2F2F3A] px-3 py-2 text-sm text-[#F4F3EF]" />
+          <select value={role} onChange={(e) => setRole(e.target.value as AdminRole)} className="w-full bg-[#0E0E10] border border-[#2F2F3A] px-3 py-2 text-sm text-[#F4F3EF]">
+            <option value="super_admin">Super Admin</option>
+            <option value="manager">Encargado</option>
+            <option value="barber">Peluquero</option>
+          </select>
+          {role === 'barber' && (
+            <select value={barberId} onChange={(e) => setBarberId(e.target.value)} className="w-full bg-[#0E0E10] border border-[#2F2F3A] px-3 py-2 text-sm text-[#F4F3EF]">
+              <option value="">Vincular peluquero (opcional)</option>
+              {barbers.map((b) => (
+                <option key={b.id} value={b.id}>{b.name}</option>
+              ))}
+            </select>
+          )}
+          <button type="submit" className="px-4 py-2 text-xs font-semibold text-[#0E0E10] bg-[#C8A97E] hover:bg-[#D6BC96] cursor-pointer">
+            Crear usuario
+          </button>
+        </form>
+
+        <div className="lg:col-span-7 bg-[#151519] border border-[#272730] divide-y divide-[#272730]">
+          {users.map((u) => (
+            <div key={u.id} className="p-4 flex items-center justify-between gap-4">
+              <div>
+                <div className="text-sm font-medium text-[#F4F3EF]">
+                  {u.name} <span className="text-xs text-[#C8A97E] ml-2">{ROLE_LABELS[u.role]}</span>
+                </div>
+                <div className="text-xs text-[#9A98A3] mt-0.5">{u.email}</div>
+              </div>
+              {u.id !== currentUserId && (
+                <button type="button" onClick={() => handleDelete(u.id)} className="p-1.5 text-[#9A98A3] hover:text-[#F09A9A] cursor-pointer">
+                  <Trash2 className="w-4 h-4" />
+                </button>
+              )}
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function AdminAuditAndBackups({
+  mode,
+  onRestored,
+}: {
+  mode: 'audit' | 'backups';
+  onRestored: () => Promise<void>;
+}) {
+  const [logs, setLogs] = useState<AuditLogEntry[]>([]);
+  const [backups, setBackups] = useState<BackupInfo[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+
+  async function loadLogs() {
+    const res = await apiFetch<{ logs: AuditLogEntry[] }>('/api/admin/audit');
+    setLogs(res.logs);
+  }
+
+  async function loadBackups() {
+    const res = await apiFetch<{ backups: BackupInfo[] }>('/api/admin/backups');
+    setBackups(res.backups);
+  }
+
+  useEffect(() => {
+    if (mode === 'audit') loadLogs().catch(() => undefined);
+    else loadBackups().catch(() => undefined);
+  }, [mode]);
+
+  async function handleCreateBackup() {
+    setBusy(true);
+    setFeedback(null);
+    try {
+      const res = await apiFetch<{ backups: BackupInfo[] }>('/api/admin/backups', { method: 'POST' });
+      setBackups(res.backups);
+      setFeedback({ type: 'ok', text: 'Copia de seguridad local creada en el servidor Ubuntu.' });
+    } catch (err) {
+      setFeedback({ type: 'err', text: err instanceof Error ? err.message : 'Error creando copia.' });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleRestoreBackup(filename: string) {
+    if (!confirm(`¿Restaurar la copia "${filename}"? Se reemplazará el estado actual.`)) return;
+    setBusy(true);
+    try {
+      await apiFetch(`/api/admin/backups/${encodeURIComponent(filename)}/restore`, { method: 'POST' });
+      await onRestored();
+      setFeedback({ type: 'ok', text: `Copia "${filename}" restaurada correctamente.` });
+    } catch (err) {
+      setFeedback({ type: 'err', text: err instanceof Error ? err.message : 'Error restaurando copia.' });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (mode === 'audit') {
+    return (
+      <div className="space-y-6">
+        <div>
+          <h1 className="font-display text-3xl font-semibold text-[#F4F3EF]">
+            Registro de actividad
+          </h1>
+          <p className="mt-1 text-sm text-[#9A98A3]">
+            Trazabilidad completa de cada alta, edición, cancelación y cambio de configuración.
+          </p>
+        </div>
+        <div className="bg-[#151519] border border-[#272730] overflow-x-auto">
+          <table className="w-full text-left text-xs">
+            <thead className="border-b border-[#272730] text-[#9A98A3]">
+              <tr>
+                <th className="px-4 py-3 font-medium">Fecha y hora</th>
+                <th className="px-3 py-3 font-medium">Usuario</th>
+                <th className="px-3 py-3 font-medium">Acción</th>
+                <th className="px-4 py-3 font-medium">Detalle</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[#272730]">
+              {logs.map((entry) => (
+                <tr key={entry.id}>
+                  <td className="px-4 py-3 font-mono tabular-nums text-[#9A98A3] whitespace-nowrap">
+                    {new Date(entry.timestamp).toLocaleString('es-ES')}
+                  </td>
+                  <td className="px-3 py-3 text-[#F4F3EF] whitespace-nowrap">
+                    {entry.actorName}
+                  </td>
+                  <td className="px-3 py-3 font-mono text-[11px] text-[#C8A97E] whitespace-nowrap">
+                    {entry.action}
+                  </td>
+                  <td className="px-4 py-3 text-[#A9A7B2]">{entry.summary}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h1 className="font-display text-3xl font-semibold text-[#F4F3EF]">
+            Copias de seguridad locales
+          </h1>
+          <p className="mt-1 text-sm text-[#9A98A3]">
+            Todas las instantáneas se guardan en el disco local del servidor Ubuntu (<code className="font-mono text-[#C8A97E]">./data/backups</code>).
+          </p>
+        </div>
+        <button
+          type="button"
+          disabled={busy}
+          onClick={handleCreateBackup}
+          className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold text-[#0E0E10] bg-[#C8A97E] hover:bg-[#D6BC96] cursor-pointer shrink-0"
+        >
+          {busy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <HardDrive className="w-3.5 h-3.5" />}
+          <span>Generar copia ahora</span>
+        </button>
+      </div>
+
+      {feedback && (
+        <div
+          className={`p-3 border text-xs ${
+            feedback.type === 'ok'
+              ? 'border-[#16A34A]/45 bg-[#16A34A]/10 text-[#7DD3A2]'
+              : 'border-[#DC2626]/45 bg-[#DC2626]/10 text-[#F09A9A]'
+          }`}
+        >
+          {feedback.text}
+        </div>
+      )}
+
+      <div className="bg-[#151519] border border-[#272730] divide-y divide-[#272730]">
+        {backups.length === 0 ? (
+          <div className="p-10 text-center text-sm text-[#9A98A3]">
+            Todavía no se ha creado ninguna copia de seguridad.
+          </div>
+        ) : (
+          backups.map((b) => (
+            <div key={b.filename} className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div>
+                <div className="font-mono text-xs text-[#F4F3EF]">{b.filename}</div>
+                <div className="text-xs text-[#9A98A3] mt-1 font-mono tabular-nums">
+                  {new Date(b.createdAt).toLocaleString('es-ES')} · {formatFileSize(b.sizeBytes)} ·{' '}
+                  {b.appointmentsCount} citas · {b.clientsCount} clientes · {b.servicesCount} servicios
+                </div>
+              </div>
+              <div className="flex items-center gap-3 shrink-0 text-xs">
+                <button
+                  type="button"
+                  onClick={() =>
+                    downloadAuthenticatedFile(`/api/admin/backups/${encodeURIComponent(b.filename)}/download`, b.filename)
+                  }
+                  className="inline-flex items-center gap-1.5 text-[#C8A97E] hover:underline cursor-pointer"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  <span>Descargar</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleRestoreBackup(b.filename)}
+                  className="inline-flex items-center gap-1.5 text-[#A9A7B2] hover:text-[#F4F3EF] cursor-pointer"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  <span>Restaurar</span>
+                </button>
+              </div>
+            </div>
+          ))
+        )}
+      </div>
+    </div>
+  );
+}

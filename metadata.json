@@ -1,0 +1,6 @@
+{
+  "name": "BlackBox Studio",
+  "description": "Plataforma integral de reservas, catálogo de cortes y panel Super Admin para BlackBox Studio, diseñada para servidor Ubuntu propio con notificaciones SMTP y optimización local de imágenes.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
