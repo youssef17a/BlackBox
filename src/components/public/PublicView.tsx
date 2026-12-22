@@ -485,7 +485,7 @@ export function PublicView({
                     src={OSM_EMBED_URL}
                     loading="lazy"
                     referrerPolicy="no-referrer-when-downgrade"
-                    className="w-full h-full min-h-[320px] border-0 grayscale invert-[90%] contrast-[95%] hue-rotate-180 opacity-85 hover:opacity-100 transition-opacity"
+                    className="w-full h-full min-h-[320px] border-0"
                   />
                 </div>
                 <div className="px-5 py-3.5 bg-[#121216] border-t border-[#272730] flex flex-wrap items-center justify-between gap-3 text-xs">

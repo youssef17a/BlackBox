@@ -6,6 +6,7 @@ interface AdminDashboardProps {
   stats: AdminStatsResponse | null;
   studio: StudioSettings;
   loading: boolean;
+  isSuperAdmin: boolean;
   onNavigate: (tab: string) => void;
   onOpenNewAppointment: () => void;
 }
@@ -14,6 +15,7 @@ export function AdminDashboard({
   stats,
   studio,
   loading,
+  isSuperAdmin,
   onNavigate,
   onOpenNewAppointment,
 }: AdminDashboardProps) {
@@ -93,10 +95,10 @@ export function AdminDashboard({
             <h2 className="text-sm font-semibold text-[#F4F3EF]">Próximas citas</h2>
             <button
               type="button"
-              onClick={() => onNavigate('calendar')}
+              onClick={() => onNavigate('agenda')}
               className="inline-flex items-center gap-1 text-xs text-[#C8A97E] hover:underline cursor-pointer"
             >
-              <span>Abrir agenda</span>
+              <span>Abrir panel de citas</span>
               <ArrowRight className="w-3 h-3" />
             </button>
           </div>
@@ -180,31 +182,33 @@ export function AdminDashboard({
             )}
           </section>
 
-          <section className="bg-[#151519] border border-[#272730] p-5">
-            <div className="flex items-center justify-between mb-4">
-              <h2 className="text-sm font-semibold text-[#F4F3EF]">Actividad reciente</h2>
-              <button
-                type="button"
-                onClick={() => onNavigate('audit')}
-                className="text-xs text-[#C8A97E] hover:underline cursor-pointer"
-              >
-                Ver todo
-              </button>
-            </div>
-            <div className="space-y-3">
-              {stats.recentAudit.slice(0, 5).map((entry) => (
-                <div
-                  key={entry.id}
-                  className="pb-3 border-b border-[#272730] last:border-b-0 last:pb-0 text-xs"
+          {isSuperAdmin && (
+            <section className="bg-[#151519] border border-[#272730] p-5">
+              <div className="flex items-center justify-between mb-4">
+                <h2 className="text-sm font-semibold text-[#F4F3EF]">Actividad reciente</h2>
+                <button
+                  type="button"
+                  onClick={() => onNavigate('audit')}
+                  className="text-xs text-[#C8A97E] hover:underline cursor-pointer"
                 >
-                  <div className="text-[#F4F3EF] leading-snug">{entry.summary}</div>
-                  <div className="mt-1 text-[#7D7B88] font-mono tabular-nums">
-                    {entry.actorName} · {new Date(entry.timestamp).toLocaleString('es-ES')}
+                  Ver todo
+                </button>
+              </div>
+              <div className="space-y-3">
+                {stats.recentAudit.slice(0, 5).map((entry) => (
+                  <div
+                    key={entry.id}
+                    className="pb-3 border-b border-[#272730] last:border-b-0 last:pb-0 text-xs"
+                  >
+                    <div className="text-[#F4F3EF] leading-snug">{entry.summary}</div>
+                    <div className="mt-1 text-[#7D7B88] font-mono tabular-nums">
+                      {entry.actorName} · {new Date(entry.timestamp).toLocaleString('es-ES')}
+                    </div>
                   </div>
-                </div>
-              ))}
-            </div>
-          </section>
+                ))}
+              </div>
+            </section>
+          )}
         </div>
       </div>
     </div>

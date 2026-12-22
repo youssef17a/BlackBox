@@ -796,7 +796,8 @@ async function startServer(): Promise<void> {
   app.get(
     '/api/admin/stats',
     requireAuth,
-    asyncHandler(async (_req, res) => {
+    asyncHandler(async (req: AuthenticatedRequest, res) => {
+      const isSuperAdmin = req.adminUser?.role === 'super_admin';
       const stats = await readDb((state) => {
         const today = formatLocalDate(new Date());
         const monthPrefix = today.slice(0, 7);
@@ -857,7 +858,7 @@ async function startServer(): Promise<void> {
           activeServices: state.services.filter((s) => s.active).length,
           activeBarbers: state.barbers.filter((b) => b.active).length,
           activeChairs: state.chairs.filter((c) => c.active).length,
-          recentAudit: state.auditLog.slice(0, 10),
+          recentAudit: isSuperAdmin ? state.auditLog.slice(0, 10) : [],
           nextAppointments,
           topServices: Array.from(serviceAgg.values())
             .sort((a, b) => b.count - a.count)
@@ -1670,6 +1671,40 @@ async function startServer(): Promise<void> {
     }),
   );
 
+  app.post(
+    '/api/admin/users/:id/reset-password',
+    requireAuth,
+    requireRole(['super_admin']),
+    asyncHandler(async (req: AuthenticatedRequest, res) => {
+      const schema = z.object({
+        newPassword: z.string().min(6, 'Mínimo 6 caracteres.').max(128),
+      });
+      const parsed = schema.safeParse(req.body);
+      if (!parsed.success) {
+        res.status(400).json({ error: 'La nueva contraseña debe tener al menos 6 caracteres.' });
+        return;
+      }
+      const result = await mutateDb((state) => {
+        const found = state.adminUsers.find((u) => u.id === req.params.id);
+        if (!found) return { error: 'Usuario no encontrado.', status: 404 as const };
+        found.passwordHash = hashPassword(parsed.data.newPassword);
+        appendAudit(state, {
+          ...getActor(req),
+          action: 'USER_PASSWORD_RESET',
+          entityType: 'user',
+          entityId: found.id,
+          summary: `Contraseña restablecida por Super Admin para ${found.name} (${found.email}).`,
+        });
+        return { user: toPublicAdmin(found) };
+      });
+      if ('error' in result) {
+        res.status(result.status ?? 400).json({ error: result.error });
+        return;
+      }
+      res.json(result);
+    }),
+  );
+
   app.delete(
     '/api/admin/users/:id',
     requireAuth,
@@ -2453,7 +2488,7 @@ async function startServer(): Promise<void> {
   app.get(
     '/api/admin/audit',
     requireAuth,
-    requireRole(['super_admin', 'manager']),
+    requireRole(['super_admin']),
     asyncHandler(async (_req, res) => {
       const logs = await readDb((state) => state.auditLog);
       res.json({ logs });

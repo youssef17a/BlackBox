@@ -3,6 +3,8 @@ import {
   Activity,
   BarChart3,
   Calendar,
+  ClipboardList,
+  Clock,
   ExternalLink,
   HardDrive,
   LogOut,
@@ -31,6 +33,7 @@ import { apiFetch, clearAuthToken } from '../../lib/api.ts';
 import { ROLE_LABELS } from '../../lib/format.ts';
 import { BrandLogo } from '../ui/BrandLogo.tsx';
 import { AdminDashboard } from './AdminDashboard.tsx';
+import { AdminAppointmentsBoard } from './AdminAppointmentsBoard.tsx';
 import { AdminCalendar } from './AdminCalendar.tsx';
 import { AdminServices } from './AdminServices.tsx';
 import { AdminTeam } from './AdminTeam.tsx';
@@ -45,9 +48,11 @@ import {
 
 type AdminTab =
   | 'dashboard'
+  | 'agenda'
   | 'calendar'
   | 'services'
   | 'team'
+  | 'schedules'
   | 'clients'
   | 'mail'
   | 'security'
@@ -69,7 +74,7 @@ export function AdminLayout({
   onBackToSite,
   onCatalogMutated,
 }: AdminLayoutProps) {
-  const [tab, setTab] = useState<AdminTab>('dashboard');
+  const [tab, setTab] = useState<AdminTab>(user.role === 'manager' ? 'agenda' : 'dashboard');
   const [currentUser, setCurrentUser] = useState<AdminUser>(user);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [openCreateSignal, setOpenCreateSignal] = useState(0);
@@ -131,15 +136,17 @@ export function AdminLayout({
 
   const allNavItems: Array<{ id: AdminTab; label: string; icon: typeof BarChart3; superOnly?: boolean }> = [
     { id: 'dashboard', label: 'Resumen', icon: BarChart3 },
-    { id: 'calendar', label: 'Calendario y citas', icon: Calendar },
+    { id: 'agenda', label: 'Panel de citas', icon: ClipboardList },
+    { id: 'calendar', label: 'Calendario', icon: Calendar },
     { id: 'services', label: 'Servicios y fotos', icon: Scissors },
-    { id: 'team', label: 'Equipo, sillas y horarios', icon: UserSquare2 },
+    { id: 'schedules', label: 'Horarios', icon: Clock },
+    { id: 'team', label: 'Equipo y sillas', icon: UserSquare2 },
     { id: 'clients', label: 'Clientes e historial', icon: Users },
     { id: 'mail', label: 'Configuración de correo', icon: Mail, superOnly: true },
     { id: 'security', label: 'Seguridad y MFA', icon: ShieldCheck },
     { id: 'studio', label: 'Datos del estudio', icon: Settings },
     { id: 'users', label: 'Usuarios y roles', icon: Shield, superOnly: true },
-    { id: 'audit', label: 'Registro de actividad', icon: Activity },
+    { id: 'audit', label: 'Registro de actividad', icon: Activity, superOnly: true },
     { id: 'backups', label: 'Copias de seguridad', icon: HardDrive, superOnly: true },
   ];
   const navItems = allNavItems.filter((item) => !item.superOnly || isSuperAdmin);
@@ -265,7 +272,7 @@ export function AdminLayout({
               <Menu className="w-5 h-5" />
             </button>
             <div className="text-xs text-[#9A98A3] truncate">
-              <span>Super Admin</span>
+              <span>{ROLE_LABELS[user.role]}</span>
               <span className="mx-2">/</span>
               <span className="text-[#F4F3EF] font-medium">{activeLabel}</span>
             </div>
@@ -301,11 +308,25 @@ export function AdminLayout({
                   stats={stats}
                   studio={studio}
                   loading={loading}
+                  isSuperAdmin={isSuperAdmin}
                   onNavigate={(next) => setTab(next as AdminTab)}
                   onOpenNewAppointment={() => {
                     setTab('calendar');
                     setOpenCreateSignal((n) => n + 1);
                   }}
+                />
+              )}
+
+              {tab === 'agenda' && (
+                <AdminAppointmentsBoard
+                  studio={studio}
+                  barbers={barbers}
+                  chairs={chairs}
+                  onOpenNewAppointment={() => {
+                    setTab('calendar');
+                    setOpenCreateSignal((n) => n + 1);
+                  }}
+                  onChanged={refreshAll}
                 />
               )}
 
@@ -333,12 +354,13 @@ export function AdminLayout({
                 />
               )}
 
-              {tab === 'team' && (
+              {(tab === 'team' || tab === 'schedules') && (
                 <AdminTeam
                   studio={studio}
                   barbers={barbers}
                   chairs={chairs}
                   holidays={holidays}
+                  initialSubTab={tab === 'schedules' ? 'schedule' : 'barbers'}
                   onRefresh={refreshAll}
                 />
               )}
@@ -364,7 +386,7 @@ export function AdminLayout({
                 <AdminUsers barbers={barbers} currentUserId={user.id} />
               )}
 
-              {tab === 'audit' && (
+              {tab === 'audit' && isSuperAdmin && (
                 <AdminAuditAndBackups mode="audit" onRestored={refreshAll} />
               )}
 

@@ -1,11 +1,17 @@
 import { useEffect, useState } from 'react';
 import {
+  Check,
+  Copy,
   Download,
+  Eye,
+  EyeOff,
   HardDrive,
   ImagePlus,
+  KeyRound,
   Loader2,
   RotateCcw,
   Trash2,
+  X,
 } from 'lucide-react';
 import type {
   AdminRole,
@@ -208,7 +214,14 @@ export function AdminUsers({ barbers, currentUserId }: { barbers: Barber[]; curr
   const [password, setPassword] = useState('');
   const [role, setRole] = useState<AdminRole>('manager');
   const [barberId, setBarberId] = useState('');
-  const [feedback, setFeedback] = useState('');
+  const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+
+  // Reset password modal state
+  const [resetTarget, setResetTarget] = useState<AdminUser | null>(null);
+  const [newPassword, setNewPassword] = useState('');
+  const [showNewPassword, setShowNewPassword] = useState(true);
+  const [copiedPwd, setCopiedPwd] = useState(false);
+  const [resetting, setResetting] = useState(false);
 
   async function load() {
     const res = await apiFetch<{ users: AdminUser[] }>('/api/admin/users');
@@ -221,7 +234,7 @@ export function AdminUsers({ barbers, currentUserId }: { barbers: Barber[]; curr
 
   async function handleCreate(e: React.FormEvent) {
     e.preventDefault();
-    setFeedback('');
+    setFeedback(null);
     try {
       await apiFetch('/api/admin/users', {
         method: 'POST',
@@ -238,18 +251,60 @@ export function AdminUsers({ barbers, currentUserId }: { barbers: Barber[]; curr
       setEmail('');
       setPassword('');
       await load();
+      setFeedback({ type: 'ok', text: 'Usuario creado correctamente.' });
     } catch (err) {
-      setFeedback(err instanceof Error ? err.message : 'Error creando usuario.');
+      setFeedback({
+        type: 'err',
+        text: err instanceof Error ? err.message : 'Error creando usuario.',
+      });
     }
   }
 
   async function handleDelete(id: string) {
     if (!confirm('¿Eliminar este usuario administrador?')) return;
+    setFeedback(null);
     try {
       await apiFetch(`/api/admin/users/${id}`, { method: 'DELETE' });
       await load();
+      setFeedback({ type: 'ok', text: 'Usuario eliminado.' });
     } catch (err) {
-      setFeedback(err instanceof Error ? err.message : 'Error eliminando usuario.');
+      setFeedback({
+        type: 'err',
+        text: err instanceof Error ? err.message : 'Error eliminando usuario.',
+      });
+    }
+  }
+
+  function generateRandomPassword(): string {
+    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%&*';
+    const arr = new Uint8Array(12);
+    crypto.getRandomValues(arr);
+    return Array.from(arr, (b) => chars[b % chars.length]).join('');
+  }
+
+  async function handleResetPassword(e: React.FormEvent) {
+    e.preventDefault();
+    if (!resetTarget) return;
+    setResetting(true);
+    setFeedback(null);
+    try {
+      await apiFetch(`/api/admin/users/${resetTarget.id}/reset-password`, {
+        method: 'POST',
+        body: JSON.stringify({ newPassword }),
+      });
+      setFeedback({
+        type: 'ok',
+        text: `Contraseña restablecida para ${resetTarget.name} (${resetTarget.email}).`,
+      });
+      setResetTarget(null);
+      setNewPassword('');
+    } catch (err) {
+      setFeedback({
+        type: 'err',
+        text: err instanceof Error ? err.message : 'Error restableciendo la contraseña.',
+      });
+    } finally {
+      setResetting(false);
     }
   }
 
@@ -260,13 +315,19 @@ export function AdminUsers({ barbers, currentUserId }: { barbers: Barber[]; curr
           Usuarios y permisos
         </h1>
         <p className="mt-1 text-sm text-[#9A98A3]">
-          Gestiona cuentas de Super Admin, encargados y barberos.
+          Gestiona cuentas de Super Admin, encargados y barberos, y restablece contraseñas cuando lo necesites.
         </p>
       </div>
 
       {feedback && (
-        <div className="p-3 border border-[#DC2626]/45 bg-[#DC2626]/10 text-xs text-[#F09A9A]">
-          {feedback}
+        <div
+          className={`p-3 border text-xs ${
+            feedback.type === 'ok'
+              ? 'border-[#16A34A]/45 bg-[#16A34A]/10 text-[#7DD3A2]'
+              : 'border-[#DC2626]/45 bg-[#DC2626]/10 text-[#F09A9A]'
+          }`}
+        >
+          {feedback.text}
         </div>
       )}
 
@@ -296,22 +357,133 @@ export function AdminUsers({ barbers, currentUserId }: { barbers: Barber[]; curr
 
         <div className="lg:col-span-7 bg-[#151519] border border-[#272730] divide-y divide-[#272730]">
           {users.map((u) => (
-            <div key={u.id} className="p-4 flex items-center justify-between gap-4">
+            <div key={u.id} className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
                 <div className="text-sm font-medium text-[#F4F3EF]">
                   {u.name} <span className="text-xs text-[#C8A97E] ml-2">{ROLE_LABELS[u.role]}</span>
                 </div>
                 <div className="text-xs text-[#9A98A3] mt-0.5">{u.email}</div>
               </div>
-              {u.id !== currentUserId && (
-                <button type="button" onClick={() => handleDelete(u.id)} className="p-1.5 text-[#9A98A3] hover:text-[#F09A9A] cursor-pointer">
-                  <Trash2 className="w-4 h-4" />
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setResetTarget(u);
+                    setNewPassword(generateRandomPassword());
+                    setShowNewPassword(true);
+                    setCopiedPwd(false);
+                  }}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs border border-[#2F2F3A] text-[#D0CED7] hover:text-[#F4F3EF] hover:border-[#C8A97E]/60 cursor-pointer"
+                >
+                  <KeyRound className="w-3.5 h-3.5 text-[#C8A97E]" />
+                  <span>Restablecer contraseña</span>
                 </button>
-              )}
+                {u.id !== currentUserId && (
+                  <button
+                    type="button"
+                    onClick={() => handleDelete(u.id)}
+                    title="Eliminar usuario"
+                    className="p-1.5 text-[#9A98A3] hover:text-[#F09A9A] cursor-pointer"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                )}
+              </div>
             </div>
           ))}
         </div>
       </div>
+
+      {resetTarget && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4"
+          role="dialog"
+          aria-modal="true"
+        >
+          <div className="w-full max-w-md bg-[#151519] border border-[#2F2F3A] p-6 space-y-4">
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <h3 className="font-display text-2xl font-semibold text-[#F4F3EF]">
+                  Restablecer contraseña
+                </h3>
+                <p className="text-xs text-[#9A98A3] mt-0.5">
+                  {resetTarget.name} · {resetTarget.email}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setResetTarget(null)}
+                className="text-[#9A98A3] hover:text-[#F4F3EF] cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleResetPassword} className="space-y-4">
+              <div>
+                <label className="block text-xs text-[#9A98A3] mb-1.5">
+                  Nueva contraseña (mínimo 6 caracteres)
+                </label>
+                <div className="flex items-center gap-1.5">
+                  <input
+                    required
+                    minLength={6}
+                    type={showNewPassword ? 'text' : 'password'}
+                    value={newPassword}
+                    onChange={(e) => setNewPassword(e.target.value)}
+                    className="flex-1 bg-[#0E0E10] border border-[#2F2F3A] px-3 py-2 text-sm text-[#F4F3EF] font-mono"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowNewPassword((v) => !v)}
+                    className="p-2 bg-[#0E0E10] border border-[#2F2F3A] text-[#A9A7B2] hover:text-[#F4F3EF] cursor-pointer"
+                    title="Mostrar u ocultar"
+                  >
+                    {showNewPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      navigator.clipboard.writeText(newPassword).catch(() => undefined);
+                      setCopiedPwd(true);
+                      setTimeout(() => setCopiedPwd(false), 1800);
+                    }}
+                    className="p-2 bg-[#0E0E10] border border-[#2F2F3A] text-[#A9A7B2] hover:text-[#F4F3EF] cursor-pointer"
+                    title="Copiar contraseña"
+                  >
+                    {copiedPwd ? <Check className="w-4 h-4 text-[#7DD3A2]" /> : <Copy className="w-4 h-4" />}
+                  </button>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setNewPassword(generateRandomPassword())}
+                  className="mt-2 text-xs text-[#C8A97E] hover:underline cursor-pointer"
+                >
+                  Generar otra contraseña segura
+                </button>
+              </div>
+
+              <div className="flex justify-end gap-3 pt-2 border-t border-[#272730]">
+                <button
+                  type="button"
+                  onClick={() => setResetTarget(null)}
+                  className="px-4 py-2 text-xs text-[#A9A7B2] hover:text-[#F4F3EF] cursor-pointer"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  disabled={resetting}
+                  className="inline-flex items-center gap-2 px-5 py-2 text-xs font-semibold text-[#0E0E10] bg-[#C8A97E] hover:bg-[#D6BC96] cursor-pointer"
+                >
+                  {resetting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                  <span>Guardar nueva contraseña</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
