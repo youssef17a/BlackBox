@@ -170,6 +170,9 @@ export interface Appointment {
   notes: string;
   source: 'web' | 'admin';
   emailStatus?: string;
+  gdprAcceptedAt?: string;
+  gdprVersion?: string;
+  locale?: string;
   createdAt: string;
   updatedAt: string;
   updatedByName: string;

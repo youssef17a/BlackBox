@@ -6,6 +6,7 @@ import {
   CheckCircle2,
   Clock,
   Loader2,
+  ShieldCheck,
   Sparkles,
   User,
   X,
@@ -17,26 +18,40 @@ import type {
   Service,
 } from '../../types.ts';
 import { apiFetch } from '../../lib/api.ts';
+import { formatCurrency, formatTodayISO, getPrimaryServiceImage } from '../../lib/format.ts';
 import {
-  formatCurrency,
-  formatDateLongES,
-  formatDuration,
-  formatTodayISO,
-  getPrimaryServiceImage,
-} from '../../lib/format.ts';
+  formatDateLongLocalized,
+  formatDurationLocalized,
+  getLocaleMeta,
+  getLocalizedServiceName,
+  TRANSLATIONS,
+  type SupportedLocale,
+} from '../../lib/i18n.ts';
 import { ImageWithFallback } from '../ui/ImageWithFallback.tsx';
 
 interface BookingModalProps {
   catalog: PublicCatalogResponse;
+  locale: SupportedLocale;
   initialService: Service | null;
   onClose: () => void;
+  onOpenPrivacy: () => void;
   onBooked?: (appointment: Appointment) => void;
 }
 
 type Step = 'service' | 'barber' | 'datetime' | 'details' | 'confirmed';
 
-export function BookingModal({ catalog, initialService, onClose, onBooked }: BookingModalProps) {
+export function BookingModal({
+  catalog,
+  locale,
+  initialService,
+  onClose,
+  onOpenPrivacy,
+  onBooked,
+}: BookingModalProps) {
   const { studio, services, barbers } = catalog;
+  const t = TRANSLATIONS[locale].booking;
+  const isRtl = getLocaleMeta(locale).dir === 'rtl';
+
   const [step, setStep] = useState<Step>(initialService ? 'barber' : 'service');
   const [selectedService, setSelectedService] = useState<Service | null>(initialService);
   const [selectedBarberId, setSelectedBarberId] = useState<string>('auto');
@@ -51,6 +66,7 @@ export function BookingModal({ catalog, initialService, onClose, onBooked }: Boo
   const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
   const [notes, setNotes] = useState('');
+  const [gdprAccepted, setGdprAccepted] = useState(false);
 
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState('');
@@ -79,7 +95,7 @@ export function BookingModal({ catalog, initialService, onClose, onBooked }: Boo
       .catch((err) => {
         if (!cancelled) {
           setSlots([]);
-          setSlotsError(err instanceof Error ? err.message : 'No se pudo consultar la disponibilidad.');
+          setSlotsError(err instanceof Error ? err.message : t.slotsErrorFallback);
         }
       })
       .finally(() => {
@@ -89,11 +105,15 @@ export function BookingModal({ catalog, initialService, onClose, onBooked }: Boo
     return () => {
       cancelled = true;
     };
-  }, [step, selectedService, selectedBarberId, date]);
+  }, [step, selectedService, selectedBarberId, date, t.slotsErrorFallback]);
 
   async function handleConfirmBooking(e: React.FormEvent) {
     e.preventDefault();
     if (!selectedService || !selectedSlot) return;
+    if (!gdprAccepted) {
+      setSubmitError(t.gdprRequiredError);
+      return;
+    }
     setSubmitting(true);
     setSubmitError('');
 
@@ -112,6 +132,9 @@ export function BookingModal({ catalog, initialService, onClose, onBooked }: Boo
             phone,
             email,
             notes,
+            gdprAccepted: true,
+            gdprVersion: '1.0',
+            locale,
           }),
         },
       );
@@ -120,36 +143,38 @@ export function BookingModal({ catalog, initialService, onClose, onBooked }: Boo
       setStep('confirmed');
       onBooked?.(res.appointment);
     } catch (err) {
-      setSubmitError(
-        err instanceof Error ? err.message : 'No se pudo confirmar la reserva.',
-      );
+      setSubmitError(err instanceof Error ? err.message : t.confirmErrorFallback);
     } finally {
       setSubmitting(false);
     }
   }
 
   const stepsMeta: Array<{ id: Step; label: string }> = [
-    { id: 'service', label: '1. Servicio' },
-    { id: 'barber', label: '2. Peluquero' },
-    { id: 'datetime', label: '3. Fecha y hora' },
-    { id: 'details', label: '4. Tus datos' },
+    { id: 'service', label: t.stepService },
+    { id: 'barber', label: t.stepBarber },
+    { id: 'datetime', label: t.stepDatetime },
+    { id: 'details', label: t.stepDetails },
   ];
 
   const currentIdx = stepsMeta.findIndex((s) => s.id === step);
+  const selectedServiceLabel = selectedService
+    ? getLocalizedServiceName(selectedService, locale)
+    : '';
 
   return (
     <div
+      dir={isRtl ? 'rtl' : 'ltr'}
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4 overflow-y-auto"
       role="dialog"
       aria-modal="true"
-      aria-label="Reservar cita"
+      aria-label={t.dialogLabel}
     >
       <div className="relative w-full max-w-3xl bg-[#151519] border border-[#2F2F3A] max-h-[92vh] flex flex-col overflow-hidden my-auto">
         {/* Header */}
         <div className="px-6 py-4 border-b border-[#272730] flex items-center justify-between gap-4 shrink-0">
           <div>
             <h2 className="font-display text-2xl font-semibold text-[#F4F3EF]">
-              {step === 'confirmed' ? 'Reserva confirmada' : 'Reservar cita'}
+              {step === 'confirmed' ? t.confirmedTitle : t.title}
             </h2>
             {step !== 'confirmed' && (
               <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#9A98A3]">
@@ -173,7 +198,7 @@ export function BookingModal({ catalog, initialService, onClose, onBooked }: Boo
           <button
             type="button"
             onClick={onClose}
-            aria-label="Cerrar ventana"
+            aria-label={t.closeAria}
             className="p-2 text-[#9A98A3] hover:text-[#F4F3EF] transition-colors cursor-pointer"
           >
             <X className="w-5 h-5" />
@@ -185,11 +210,12 @@ export function BookingModal({ catalog, initialService, onClose, onBooked }: Boo
           {step === 'service' && (
             <div className="space-y-4">
               <p className="text-sm text-[#A9A7B2]">
-                Selecciona el corte o servicio que deseas reservar en {studio.name}.
+                {t.selectServiceIntro} {studio.name}.
               </p>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 {services.map((srv) => {
                   const selected = selectedService?.id === srv.id;
+                  const localizedName = getLocalizedServiceName(srv, locale);
                   return (
                     <button
                       key={srv.id}
@@ -199,7 +225,7 @@ export function BookingModal({ catalog, initialService, onClose, onBooked }: Boo
                         setSelectedBarberId('auto');
                         setStep('barber');
                       }}
-                      className={`text-left border p-4 transition-colors flex gap-4 items-center cursor-pointer ${
+                      className={`text-start border p-4 transition-colors flex gap-4 items-center cursor-pointer ${
                         selected
                           ? 'border-[#C8A97E] bg-[#C8A97E]/10'
                           : 'border-[#272730] bg-[#1A1A20] hover:border-[#3F3F4D]'
@@ -208,17 +234,17 @@ export function BookingModal({ catalog, initialService, onClose, onBooked }: Boo
                       <div className="w-16 h-16 shrink-0 overflow-hidden bg-[#0E0E10] border border-[#272730]">
                         <ImageWithFallback
                           src={getPrimaryServiceImage(srv)}
-                          alt={srv.name}
+                          alt={localizedName}
                           className="w-full h-full object-cover"
                         />
                       </div>
                       <div className="min-w-0 flex-1">
                         <div className="font-medium text-sm text-[#F4F3EF] truncate">
-                          {srv.name}
+                          {localizedName}
                         </div>
                         <div className="mt-1 text-xs text-[#9A98A3] font-mono tabular-nums">
                           {formatCurrency(srv.priceCents, studio.currencySymbol)} ·{' '}
-                          {formatDuration(srv.durationMinutes)}
+                          {formatDurationLocalized(srv.durationMinutes, locale)}
                         </div>
                       </div>
                     </button>
@@ -235,15 +261,15 @@ export function BookingModal({ catalog, initialService, onClose, onBooked }: Boo
                 <div className="w-full sm:w-28 h-24 shrink-0 overflow-hidden bg-[#151519]">
                   <ImageWithFallback
                     src={getPrimaryServiceImage(selectedService)}
-                    alt={selectedService.name}
+                    alt={selectedServiceLabel}
                     className="w-full h-full object-cover"
-                    fallbackTitle={selectedService.name}
+                    fallbackTitle={selectedServiceLabel}
                   />
                 </div>
                 <div className="flex-1 min-w-0">
                   <div className="flex items-start justify-between gap-2">
                     <h3 className="font-display text-xl font-semibold text-[#F4F3EF]">
-                      {selectedService.name}
+                      {selectedServiceLabel}
                     </h3>
                     <span className="font-mono text-sm font-medium text-[#C8A97E] tabular-nums shrink-0">
                       {formatCurrency(selectedService.priceCents, studio.currencySymbol)}
@@ -254,23 +280,22 @@ export function BookingModal({ catalog, initialService, onClose, onBooked }: Boo
                   </p>
                   <div className="mt-2 flex items-center justify-between text-xs text-[#9A98A3]">
                     <span className="font-mono tabular-nums">
-                      Duración estimada: {formatDuration(selectedService.durationMinutes)}
+                      {t.estimatedDuration}{' '}
+                      {formatDurationLocalized(selectedService.durationMinutes, locale)}
                     </span>
                     <button
                       type="button"
                       onClick={() => setStep('service')}
                       className="text-[#C8A97E] hover:underline cursor-pointer"
                     >
-                      Cambiar servicio
+                      {t.changeService}
                     </button>
                   </div>
                 </div>
               </div>
 
               <div>
-                <p className="text-sm font-medium text-[#F4F3EF] mb-3">
-                  Elige peluquero o disponibilidad automática
-                </p>
+                <p className="text-sm font-medium text-[#F4F3EF] mb-3">{t.chooseBarberTitle}</p>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <button
                     type="button"
@@ -278,7 +303,7 @@ export function BookingModal({ catalog, initialService, onClose, onBooked }: Boo
                       setSelectedBarberId('auto');
                       setStep('datetime');
                     }}
-                    className={`text-left border p-4 transition-colors cursor-pointer ${
+                    className={`text-start border p-4 transition-colors cursor-pointer ${
                       selectedBarberId === 'auto'
                         ? 'border-[#C8A97E] bg-[#C8A97E]/10'
                         : 'border-[#272730] bg-[#1A1A20] hover:border-[#3F3F4D]'
@@ -286,11 +311,9 @@ export function BookingModal({ catalog, initialService, onClose, onBooked }: Boo
                   >
                     <div className="flex items-center gap-2 text-sm font-semibold text-[#F4F3EF]">
                       <Sparkles className="w-4 h-4 text-[#C8A97E]" />
-                      <span>Disponibilidad automática</span>
+                      <span>{t.autoAssignTitle}</span>
                     </div>
-                    <p className="mt-1.5 text-xs text-[#9A98A3]">
-                      Asignaremos el primer peluquero y silla libres en la hora que elijas.
-                    </p>
+                    <p className="mt-1.5 text-xs text-[#9A98A3]">{t.autoAssignDesc}</p>
                   </button>
 
                   {eligibleBarbers.map((barber) => (
@@ -301,7 +324,7 @@ export function BookingModal({ catalog, initialService, onClose, onBooked }: Boo
                         setSelectedBarberId(barber.id);
                         setStep('datetime');
                       }}
-                      className={`text-left border p-4 transition-colors cursor-pointer ${
+                      className={`text-start border p-4 transition-colors cursor-pointer ${
                         selectedBarberId === barber.id
                           ? 'border-[#C8A97E] bg-[#C8A97E]/10'
                           : 'border-[#272730] bg-[#1A1A20] hover:border-[#3F3F4D]'
@@ -324,25 +347,28 @@ export function BookingModal({ catalog, initialService, onClose, onBooked }: Boo
               <div className="flex flex-col sm:flex-row sm:items-end gap-4">
                 <div className="flex-1">
                   <label className="block text-xs text-[#9A98A3] mb-1.5" htmlFor="booking-date">
-                    Selecciona el día
+                    {t.selectDate}
                   </label>
                   <div className="relative">
-                    <Calendar className="w-4 h-4 text-[#C8A97E] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <Calendar className="w-4 h-4 text-[#C8A97E] absolute start-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                     <input
                       id="booking-date"
                       type="date"
                       min={formatTodayISO()}
                       value={date}
                       onChange={(e) => setDate(e.target.value)}
-                      className="w-full bg-[#0E0E10] border border-[#2F2F3A] pl-10 pr-3 py-2.5 text-sm text-[#F4F3EF] focus:outline-none focus:border-[#C8A97E] [color-scheme:dark]"
+                      className="w-full bg-[#0E0E10] border border-[#2F2F3A] ps-10 pe-3 py-2.5 text-sm text-[#F4F3EF] focus:outline-none focus:border-[#C8A97E] [color-scheme:dark]"
                     />
                   </div>
                 </div>
-                <div className="text-xs text-[#9A98A3] sm:text-right">
-                  <div>{selectedService.name} · {formatDuration(selectedService.durationMinutes)}</div>
+                <div className="text-xs text-[#9A98A3] sm:text-end">
+                  <div>
+                    {selectedServiceLabel} ·{' '}
+                    {formatDurationLocalized(selectedService.durationMinutes, locale)}
+                  </div>
                   <div className="text-[#C8A97E] mt-0.5">
                     {selectedBarberId === 'auto'
-                      ? 'Disponibilidad automática'
+                      ? t.autoAssignTitle
                       : barbers.find((b) => b.id === selectedBarberId)?.name}
                   </div>
                 </div>
@@ -350,13 +376,13 @@ export function BookingModal({ catalog, initialService, onClose, onBooked }: Boo
 
               <div>
                 <div className="text-xs text-[#9A98A3] mb-3 capitalize">
-                  Horas disponibles para {formatDateLongES(date)}
+                  {t.availableTimesFor} {formatDateLongLocalized(date, locale)}
                 </div>
 
                 {loadingSlots ? (
                   <div className="py-12 flex items-center justify-center gap-2 text-sm text-[#A9A7B2]">
                     <Loader2 className="w-4 h-4 animate-spin text-[#C8A97E]" />
-                    <span>Comprobando disponibilidad de barberos y sillas…</span>
+                    <span>{t.checkingSlots}</span>
                   </div>
                 ) : slotsError ? (
                   <div className="p-4 border border-[#DC2626]/40 bg-[#DC2626]/10 text-sm text-[#F09A9A]">
@@ -364,7 +390,7 @@ export function BookingModal({ catalog, initialService, onClose, onBooked }: Boo
                   </div>
                 ) : slots.length === 0 ? (
                   <div className="p-8 border border-[#272730] bg-[#0E0E10] text-center text-sm text-[#9A98A3]">
-                    No hay horas disponibles para este día. Prueba seleccionando otra fecha o disponibilidad automática.
+                    {t.noSlots}
                   </div>
                 ) : (
                   <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 gap-2.5">
@@ -404,21 +430,21 @@ export function BookingModal({ catalog, initialService, onClose, onBooked }: Boo
             <form id="booking-details-form" onSubmit={handleConfirmBooking} className="space-y-5">
               <div className="p-4 bg-[#0E0E10] border border-[#272730] grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
                 <div>
-                  <span className="text-[#9A98A3]">Servicio</span>
-                  <div className="text-[#F4F3EF] font-medium mt-0.5">{selectedService.name}</div>
+                  <span className="text-[#9A98A3]">{t.summaryService}</span>
+                  <div className="text-[#F4F3EF] font-medium mt-0.5">{selectedServiceLabel}</div>
                 </div>
                 <div>
-                  <span className="text-[#9A98A3]">Fecha y hora</span>
+                  <span className="text-[#9A98A3]">{t.summaryDatetime}</span>
                   <div className="text-[#F4F3EF] font-mono tabular-nums mt-0.5">
                     {date} · {selectedSlot.time}
                   </div>
                 </div>
                 <div>
-                  <span className="text-[#9A98A3]">Peluquero</span>
+                  <span className="text-[#9A98A3]">{t.summaryBarber}</span>
                   <div className="text-[#F4F3EF] font-medium mt-0.5">{selectedSlot.barberName}</div>
                 </div>
                 <div>
-                  <span className="text-[#9A98A3]">Importe</span>
+                  <span className="text-[#9A98A3]">{t.summaryPrice}</span>
                   <div className="text-[#C8A97E] font-mono tabular-nums font-medium mt-0.5">
                     {formatCurrency(selectedService.priceCents, studio.currencySymbol)}
                   </div>
@@ -434,7 +460,7 @@ export function BookingModal({ catalog, initialService, onClose, onBooked }: Boo
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs text-[#9A98A3] mb-1.5" htmlFor="bk-first">
-                    Nombre *
+                    {t.firstName}
                   </label>
                   <input
                     id="bk-first"
@@ -447,7 +473,7 @@ export function BookingModal({ catalog, initialService, onClose, onBooked }: Boo
                 </div>
                 <div>
                   <label className="block text-xs text-[#9A98A3] mb-1.5" htmlFor="bk-last">
-                    Apellidos *
+                    {t.lastName}
                   </label>
                   <input
                     id="bk-last"
@@ -460,7 +486,7 @@ export function BookingModal({ catalog, initialService, onClose, onBooked }: Boo
                 </div>
                 <div>
                   <label className="block text-xs text-[#9A98A3] mb-1.5" htmlFor="bk-phone">
-                    Teléfono *
+                    {t.phone}
                   </label>
                   <input
                     id="bk-phone"
@@ -474,7 +500,7 @@ export function BookingModal({ catalog, initialService, onClose, onBooked }: Boo
                 </div>
                 <div>
                   <label className="block text-xs text-[#9A98A3] mb-1.5" htmlFor="bk-email">
-                    Correo electrónico *
+                    {t.email}
                   </label>
                   <input
                     id="bk-email"
@@ -490,16 +516,46 @@ export function BookingModal({ catalog, initialService, onClose, onBooked }: Boo
 
               <div>
                 <label className="block text-xs text-[#9A98A3] mb-1.5" htmlFor="bk-notes">
-                  Comentarios adicionales (opcional)
+                  {t.notes}
                 </label>
                 <textarea
                   id="bk-notes"
                   rows={2}
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
-                  placeholder="Preferencia de degradado, notas para el barbero…"
+                  placeholder={t.notesPlaceholder}
                   className="w-full bg-[#0E0E10] border border-[#2F2F3A] px-3.5 py-2.5 text-sm text-[#F4F3EF] focus:outline-none focus:border-[#C8A97E]"
                 />
+              </div>
+
+              {/* Mandatory GDPR / RGPD Explicit Opt-in */}
+              <div className="p-4 bg-[#0E0E10] border border-[#272730] space-y-2.5">
+                <label className="flex items-start gap-3 cursor-pointer text-xs text-[#D0CED7]">
+                  <input
+                    type="checkbox"
+                    checked={gdprAccepted}
+                    onChange={(e) => {
+                      setGdprAccepted(e.target.checked);
+                      if (e.target.checked) setSubmitError('');
+                    }}
+                    className="mt-0.5 w-4 h-4 accent-[#C8A97E] shrink-0 cursor-pointer"
+                  />
+                  <span className="leading-relaxed">
+                    {t.gdprLabelBefore}{' '}
+                    <button
+                      type="button"
+                      onClick={onOpenPrivacy}
+                      className="text-[#C8A97E] hover:underline font-medium cursor-pointer"
+                    >
+                      {t.gdprLinkText}
+                    </button>{' '}
+                    {t.gdprLabelAfter} *
+                  </span>
+                </label>
+                <p className="text-[11px] leading-relaxed text-[#7F7D8A] flex items-start gap-2">
+                  <ShieldCheck className="w-3.5 h-3.5 text-[#C8A97E]/80 shrink-0 mt-0.5" />
+                  <span>{t.gdprInfoNote}</span>
+                </p>
               </div>
             </form>
           )}
@@ -509,47 +565,48 @@ export function BookingModal({ catalog, initialService, onClose, onBooked }: Boo
               <div className="text-center">
                 <CheckCircle2 className="w-11 h-11 text-[#7DD3A2] mx-auto" strokeWidth={1.6} />
                 <h3 className="mt-3 font-display text-3xl font-semibold text-[#F4F3EF]">
-                  ¡Gracias, {confirmedAppointment.clientFirstName}!
+                  {t.thanksPrefix} {confirmedAppointment.clientFirstName}!
                 </h3>
-                <p className="mt-2 text-sm text-[#A9A7B2]">
-                  Tu cita en {studio.name} ha quedado registrada y bloqueada en la agenda.
-                </p>
+                <p className="mt-2 text-sm text-[#A9A7B2]">{t.confirmedSubtitle}</p>
                 <div className="mt-4 inline-flex items-center gap-2 px-4 py-2 bg-[#0E0E10] border border-[#C8A97E]/45 font-mono text-sm text-[#C8A97E] tabular-nums">
-                  <span>Identificador:</span>
+                  <span>{t.bookingCode}</span>
                   <strong>{confirmedAppointment.code}</strong>
                 </div>
               </div>
 
               <div className="border-t border-b border-[#272730] divide-y divide-[#272730] text-sm">
-                <div className="py-3 flex justify-between">
-                  <span className="text-[#9A98A3]">Servicio</span>
+                <div className="py-3 flex justify-between gap-4">
+                  <span className="text-[#9A98A3]">{t.summaryService}</span>
                   <span className="text-[#F4F3EF] font-medium">
                     {confirmedAppointment.serviceSnapshot.name}
                   </span>
                 </div>
-                <div className="py-3 flex justify-between">
-                  <span className="text-[#9A98A3]">Peluquero</span>
+                <div className="py-3 flex justify-between gap-4">
+                  <span className="text-[#9A98A3]">{t.summaryBarber}</span>
                   <span className="text-[#F4F3EF]">{confirmedAppointment.barberName}</span>
                 </div>
-                <div className="py-3 flex justify-between">
-                  <span className="text-[#9A98A3]">Silla asignada</span>
+                <div className="py-3 flex justify-between gap-4">
+                  <span className="text-[#9A98A3]">{t.assignedChair}</span>
                   <span className="text-[#F4F3EF]">{confirmedAppointment.chairName}</span>
                 </div>
-                <div className="py-3 flex justify-between">
-                  <span className="text-[#9A98A3]">Fecha y hora</span>
-                  <span className="text-[#F4F3EF] font-mono tabular-nums">
+                <div className="py-3 flex justify-between gap-4">
+                  <span className="text-[#9A98A3]">{t.summaryDatetime}</span>
+                  <span className="text-[#F4F3EF] font-mono tabular-nums" dir="ltr">
                     {confirmedAppointment.date} · {confirmedAppointment.startTime}–
                     {confirmedAppointment.endTime}
                   </span>
                 </div>
-                <div className="py-3 flex justify-between">
-                  <span className="text-[#9A98A3]">Duración</span>
+                <div className="py-3 flex justify-between gap-4">
+                  <span className="text-[#9A98A3]">{t.durationLabel}</span>
                   <span className="text-[#F4F3EF] font-mono tabular-nums">
-                    {formatDuration(confirmedAppointment.serviceSnapshot.durationMinutes)}
+                    {formatDurationLocalized(
+                      confirmedAppointment.serviceSnapshot.durationMinutes,
+                      locale,
+                    )}
                   </span>
                 </div>
-                <div className="py-3 flex justify-between">
-                  <span className="text-[#9A98A3]">Precio</span>
+                <div className="py-3 flex justify-between gap-4">
+                  <span className="text-[#9A98A3]">{t.priceLabel}</span>
                   <span className="text-[#C8A97E] font-mono font-semibold tabular-nums">
                     {formatCurrency(
                       confirmedAppointment.serviceSnapshot.priceCents,
@@ -561,8 +618,8 @@ export function BookingModal({ catalog, initialService, onClose, onBooked }: Boo
 
               <div className="text-xs text-[#9A98A3] text-center">
                 {emailStatus
-                  ? `Estado del aviso por correo: ${emailStatus}.`
-                  : `Se ha enviado el comprobante a ${confirmedAppointment.clientEmail}.`}
+                  ? `${t.emailStatusPrefix} ${emailStatus}.`
+                  : `${t.emailSentFallback} ${confirmedAppointment.clientEmail}.`}
               </div>
             </div>
           )}
@@ -574,9 +631,9 @@ export function BookingModal({ catalog, initialService, onClose, onBooked }: Boo
             <button
               type="button"
               onClick={onClose}
-              className="ml-auto px-6 py-2.5 text-sm font-semibold text-[#0E0E10] bg-[#C8A97E] hover:bg-[#D6BC96] transition-colors cursor-pointer"
+              className="ms-auto px-6 py-2.5 text-sm font-semibold text-[#0E0E10] bg-[#C8A97E] hover:bg-[#D6BC96] transition-colors cursor-pointer"
             >
-              Volver a {studio.name}
+              {t.backToStudio} {studio.name}
             </button>
           ) : (
             <>
@@ -590,8 +647,8 @@ export function BookingModal({ catalog, initialService, onClose, onBooked }: Boo
                 }}
                 className="inline-flex items-center gap-1.5 px-4 py-2 text-sm text-[#A9A7B2] hover:text-[#F4F3EF] transition-colors cursor-pointer"
               >
-                <ArrowLeft className="w-4 h-4" />
-                <span>{step === 'service' ? 'Cancelar' : 'Anterior'}</span>
+                <ArrowLeft className={`w-4 h-4 ${isRtl ? 'rotate-180' : ''}`} />
+                <span>{step === 'service' ? t.cancel : t.previous}</span>
               </button>
 
               {step === 'datetime' && (
@@ -602,8 +659,10 @@ export function BookingModal({ catalog, initialService, onClose, onBooked }: Boo
                   className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold text-[#0E0E10] bg-[#C8A97E] hover:bg-[#D6BC96] disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
                 >
                   <Clock className="w-4 h-4" />
-                  <span>Continuar con {selectedSlot?.time || 'hora'}</span>
-                  <ArrowRight className="w-4 h-4" />
+                  <span>
+                    {t.continueWith} {selectedSlot?.time || t.hourPlaceholder}
+                  </span>
+                  <ArrowRight className={`w-4 h-4 ${isRtl ? 'rotate-180' : ''}`} />
                 </button>
               )}
 
@@ -611,11 +670,11 @@ export function BookingModal({ catalog, initialService, onClose, onBooked }: Boo
                 <button
                   type="submit"
                   form="booking-details-form"
-                  disabled={submitting}
-                  className="inline-flex items-center gap-2 px-6 py-2.5 text-sm font-semibold text-[#0E0E10] bg-[#C8A97E] hover:bg-[#D6BC96] disabled:opacity-50 transition-colors cursor-pointer"
+                  disabled={submitting || !gdprAccepted}
+                  className="inline-flex items-center gap-2 px-6 py-2.5 text-sm font-semibold text-[#0E0E10] bg-[#C8A97E] hover:bg-[#D6BC96] disabled:opacity-45 disabled:cursor-not-allowed transition-colors cursor-pointer"
                 >
                   {submitting && <Loader2 className="w-4 h-4 animate-spin" />}
-                  <span>Confirmar cita</span>
+                  <span>{t.confirmBtn}</span>
                 </button>
               )}
             </>

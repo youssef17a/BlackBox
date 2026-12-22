@@ -7,8 +7,22 @@ import type {
   Service,
 } from './types.ts';
 import { apiFetch, getAuthToken } from './lib/api.ts';
+import {
+  getLocaleMeta,
+  readStoredLocale,
+  saveStoredLocale,
+  TRANSLATIONS,
+  type SupportedLocale,
+} from './lib/i18n.ts';
+import type { LegalTabId } from './lib/legal.ts';
 import { PublicView } from './components/public/PublicView.tsx';
 import { BookingModal } from './components/public/BookingModal.tsx';
+import {
+  CookieConsentBanner,
+  loadCookieConsent,
+  type CookieConsentState,
+} from './components/public/CookieConsentBanner.tsx';
+import { LegalModal } from './components/public/LegalModal.tsx';
 import { AdminAuthGate } from './components/admin/AdminAuthGate.tsx';
 import { AdminLayout } from './components/admin/AdminLayout.tsx';
 
@@ -16,6 +30,13 @@ export default function App() {
   const [mode, setMode] = useState<'public' | 'admin'>(() =>
     window.location.hash === '#admin' ? 'admin' : 'public',
   );
+  const [locale, setLocale] = useState<SupportedLocale>(() => readStoredLocale());
+  const [cookieConsent, setCookieConsent] = useState<CookieConsentState | null>(() =>
+    loadCookieConsent(),
+  );
+  const [cookiePrefsOpen, setCookiePrefsOpen] = useState(false);
+  const [legalTab, setLegalTab] = useState<LegalTabId | null>(null);
+
   const [catalog, setCatalog] = useState<PublicCatalogResponse | null>(null);
   const [catalogError, setCatalogError] = useState('');
   const [bookingOpen, setBookingOpen] = useState(false);
@@ -24,6 +45,30 @@ export default function App() {
   const [bootstrap, setBootstrap] = useState<AdminBootstrapResponse | null>(null);
   const [adminUser, setAdminUser] = useState<AdminUser | null>(null);
   const [checkingAdmin, setCheckingAdmin] = useState(false);
+
+  // Sync <html lang> & <html dir> when viewing the public site
+  useEffect(() => {
+    const meta = getLocaleMeta(mode === 'admin' ? 'es' : locale);
+    document.documentElement.lang = meta.code;
+    document.documentElement.dir = meta.dir;
+  }, [locale, mode]);
+
+  const handleLocaleChange = useCallback(
+    (next: SupportedLocale) => {
+      setLocale(next);
+      saveStoredLocale(next, cookieConsent?.preferences ?? false);
+    },
+    [cookieConsent],
+  );
+
+  const handleSaveCookieConsent = useCallback(
+    (consent: CookieConsentState) => {
+      setCookieConsent(consent);
+      setCookiePrefsOpen(false);
+      saveStoredLocale(locale, consent.preferences);
+    },
+    [locale],
+  );
 
   const loadCatalog = useCallback(async () => {
     try {
@@ -123,6 +168,8 @@ export default function App() {
     );
   }
 
+  const t = TRANSLATIONS[locale];
+
   if (!catalog) {
     return (
       <div className="min-h-screen bg-[#0E0E10] flex flex-col items-center justify-center px-6 text-center gap-3">
@@ -134,13 +181,13 @@ export default function App() {
               onClick={loadCatalog}
               className="px-4 py-2 text-xs font-semibold text-[#0E0E10] bg-[#C8A97E] cursor-pointer"
             >
-              Reintentar
+              {t.retry}
             </button>
           </>
         ) : (
           <div className="flex items-center gap-2 text-sm text-[#9A98A3]">
             <Loader2 className="w-4 h-4 animate-spin text-[#C8A97E]" />
-            <span>Cargando BlackBox Studio…</span>
+            <span>{t.loadingStudio}</span>
           </div>
         )}
       </div>
@@ -151,17 +198,44 @@ export default function App() {
     <>
       <PublicView
         catalog={catalog}
+        locale={locale}
+        onLocaleChange={handleLocaleChange}
         onBookService={openBooking}
         onOpenAdmin={openAdmin}
+        onOpenLegal={(tab) => setLegalTab(tab)}
+        onOpenCookiePrefs={() => setCookiePrefsOpen(true)}
       />
+
       {bookingOpen && (
         <BookingModal
           catalog={catalog}
+          locale={locale}
           initialService={bookingService}
           onClose={() => setBookingOpen(false)}
+          onOpenPrivacy={() => setLegalTab('privacy')}
           onBooked={() => {
             loadCatalog();
           }}
+        />
+      )}
+
+      {legalTab && (
+        <LegalModal
+          studio={catalog.studio}
+          locale={locale}
+          initialTab={legalTab}
+          onClose={() => setLegalTab(null)}
+        />
+      )}
+
+      {(!cookieConsent || cookiePrefsOpen) && (
+        <CookieConsentBanner
+          locale={locale}
+          initialConsent={cookieConsent}
+          forceOpen={cookiePrefsOpen}
+          onSave={handleSaveCookieConsent}
+          onClose={() => setCookiePrefsOpen(false)}
+          onOpenCookiePolicy={() => setLegalTab('cookies')}
         />
       )}
     </>

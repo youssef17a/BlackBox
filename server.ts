@@ -93,6 +93,11 @@ const publicBookingSchema = z.object({
   phone: z.string().trim().min(6).max(40),
   email: z.string().trim().email().max(160),
   notes: z.string().trim().max(500).optional().default(''),
+  gdprAccepted: z.boolean().refine((v) => v === true, {
+    message: 'Debes aceptar la Política de privacidad (RGPD) para confirmar tu cita.',
+  }),
+  gdprVersion: z.string().trim().max(32).optional().default('1.0'),
+  locale: z.enum(['es', 'ca', 'en', 'fr', 'it', 'de', 'ar']).optional().default('es'),
 });
 
 const bootstrapSchema = z.object({
@@ -339,6 +344,9 @@ async function startServer(): Promise<void> {
           status: 'confirmed',
           notes: input.notes,
           source: 'web',
+          gdprAcceptedAt: now,
+          gdprVersion: input.gdprVersion || '1.0',
+          locale: input.locale || 'es',
           createdAt: now,
           updatedAt: now,
           updatedByName: 'Reserva web',
@@ -352,7 +360,7 @@ async function startServer(): Promise<void> {
           action: 'APPOINTMENT_CREATED',
           entityType: 'appointment',
           entityId: appointment.id,
-          summary: `Nueva reserva web ${appointment.code}: ${service.name} con ${chosenBarber.name} (${appointment.date} ${appointment.startTime}).`,
+          summary: `Nueva reserva web ${appointment.code}: ${service.name} con ${chosenBarber.name} (${appointment.date} ${appointment.startTime}) · RGPD v${appointment.gdprVersion} aceptado.`,
         });
 
         return {
