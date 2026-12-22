@@ -75,6 +75,18 @@ function interpolateText(text: string, vars: Record<string, string>): string {
   return text.replace(/\{\{(\w+)\}\}/g, (_match, key: string) => vars[key] ?? '');
 }
 
+export function resolvePublicBaseUrl(studio: StudioSettings): string {
+  const envUrl = (process.env.APP_URL || '').trim().replace(/\/+$/, '');
+  const siteUrl = (studio.website || '').trim().replace(/\/+$/, '');
+  if (/^https?:\/\//i.test(siteUrl) && !siteUrl.includes('blackboxstudio.es')) {
+    return siteUrl;
+  }
+  if (/^https?:\/\//i.test(envUrl)) {
+    return envUrl;
+  }
+  return 'https://boxstudio.es';
+}
+
 function resolvePublicImageUrl(imageUrl: string): string {
   if (!imageUrl) return '';
   if (/^https?:\/\//i.test(imageUrl)) return imageUrl;
@@ -91,10 +103,11 @@ function renderBlackBoxEmailShell(params: {
   rows: Array<{ label: string; value: string }>;
   imageUrl?: string;
   imageAlt?: string;
+  cta?: { label: string; url: string; caption?: string };
   footerNote: string;
   accentLabel?: string;
 }): string {
-  const { studio, heading, eyebrow, introHtml, rows, imageUrl, imageAlt, footerNote, accentLabel } = params;
+  const { studio, heading, eyebrow, introHtml, rows, imageUrl, imageAlt, cta, footerNote, accentLabel } = params;
   const resolvedImage = imageUrl ? resolvePublicImageUrl(imageUrl) : '';
 
   const rowsHtml = rows
@@ -137,6 +150,18 @@ function renderBlackBoxEmailShell(params: {
           <table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="border-top:1px solid #272730;">
             ${rowsHtml}
           </table>
+          ${
+            cta
+              ? `<div style="margin-top:26px;text-align:center;">
+                   <a href="${escapeHtml(cta.url)}" style="display:inline-block;padding:13px 26px;background-color:#C8A97E;color:#0E0E10;font-size:13px;font-weight:700;text-decoration:none;letter-spacing:0.02em;">${escapeHtml(cta.label)}</a>
+                   ${
+                     cta.caption
+                       ? `<p style="margin:12px 0 0 0;font-size:11px;line-height:1.5;color:#9A98A3;word-break:break-all;">${escapeHtml(cta.caption)}<br/><a href="${escapeHtml(cta.url)}" style="color:#C8A97E;text-decoration:underline;">${escapeHtml(cta.url)}</a></p>`
+                       : ''
+                   }
+                 </div>`
+              : ''
+          }
         </td>
       </tr>
       <tr>
@@ -162,6 +187,7 @@ export interface EmailSendResult {
 export function buildAppointmentTemplateVars(
   appointment: Appointment,
   studio: StudioSettings,
+  manageUrl = '',
 ): Record<string, string> {
   return {
     cliente: `${appointment.clientFirstName} ${appointment.clientLastName}`.trim(),
@@ -177,6 +203,7 @@ export function buildAppointmentTemplateVars(
     duracion: `${appointment.serviceSnapshot.durationMinutes} min`,
     precio: formatPrice(appointment.serviceSnapshot.priceCents, studio.currencySymbol),
     codigo: appointment.code,
+    enlace_gestion: manageUrl,
   };
 }
 
@@ -279,7 +306,9 @@ export async function sendAppointmentNotifications(params: {
   if (event === 'barber_changed' && !config.notifyOnBarberChange) return 'Aviso de cambio de peluquero desactivado';
   if (event === 'rescheduled' && !config.notifyOnReschedule) return 'Aviso de cambio de fecha/hora desactivado';
 
-  const vars = buildAppointmentTemplateVars(appointment, studio);
+  const baseUrl = resolvePublicBaseUrl(studio);
+  const manageUrl = appointment.manageToken ? `${baseUrl}/#cita/${appointment.manageToken}` : '';
+  const vars = buildAppointmentTemplateVars(appointment, studio, manageUrl);
   const priceText = vars.precio;
   const fromAddress = config.fromName
     ? `"${config.fromName.replace(/"/g, '')}" <${config.fromEmail}>`
@@ -311,6 +340,19 @@ export async function sendAppointmentNotifications(params: {
       const heading = interpolateText(clientTemplate.heading, vars);
       const intro = escapeHtml(interpolateText(clientTemplate.bodyIntro, vars));
       const subject = interpolateText(clientTemplate.subject, vars);
+      const clientCta =
+        event === 'cancelled'
+          ? {
+              label: 'Reservar una nueva cita',
+              url: `${baseUrl}/`,
+            }
+          : manageUrl
+            ? {
+                label: 'Gestionar, modificar o cancelar cita',
+                url: manageUrl,
+                caption: 'Si el botón no funciona, copia o abre este enlace seguro:',
+              }
+            : undefined;
       const clientHtml = renderBlackBoxEmailShell({
         studio,
         eyebrow: clientLabelMap[event],
@@ -329,6 +371,7 @@ export async function sendAppointmentNotifications(params: {
           { label: 'Precio', value: priceText },
           { label: 'Identificador', value: appointment.code },
         ],
+        cta: clientCta,
         footerNote: interpolateText(clientTemplate.footerNote, vars),
       });
 
@@ -407,5 +450,78 @@ export async function sendAppointmentNotifications(params: {
       }
     }
     return `Error SMTP: ${msg}`;
+  }
+}
+
+export async function sendPasswordResetEmail(params: {
+  config: StoredSmtpConfig;
+  plainPassword: string;
+  studio: StudioSettings;
+  toEmail: string;
+  userName: string;
+  resetUrl: string;
+}): Promise<EmailSendResult> {
+  const { config, plainPassword, studio, toEmail, userName, resetUrl } = params;
+  if (!config.enabled) {
+    return {
+      sent: false,
+      skipped: true,
+      message: 'El envío SMTP está desactivado. Puedes copiar el enlace o establecer la contraseña directamente.',
+    };
+  }
+  if (!config.host.trim() || !config.fromEmail.trim()) {
+    return {
+      sent: false,
+      skipped: true,
+      message: 'La configuración SMTP está incompleta (falta servidor o remitente).',
+    };
+  }
+  if (!toEmail.trim()) {
+    return { sent: false, message: 'El usuario no tiene una dirección de correo válida.' };
+  }
+
+  try {
+    const transporter = buildTransporter(config, plainPassword);
+    const fromAddress = config.fromName
+      ? `"${config.fromName.replace(/"/g, '')}" <${config.fromEmail}>`
+      : config.fromEmail;
+
+    const html = renderBlackBoxEmailShell({
+      studio,
+      eyebrow: 'Seguridad de cuenta',
+      accentLabel: 'Enlace de un solo uso',
+      heading: `Restablece tu contraseña, ${userName}`,
+      introHtml: `El administrador de <strong>${escapeHtml(studio.name)}</strong> ha solicitado un restablecimiento de contraseña para tu cuenta (<strong>${escapeHtml(toEmail)}</strong>). Pulsa el botón inferior para elegir tu nueva contraseña.`,
+      rows: [
+        { label: 'Cuenta', value: toEmail },
+        { label: 'Validez del enlace', value: '60 minutos' },
+        { label: 'Uso', value: 'Un solo uso' },
+      ],
+      cta: {
+        label: 'Establecer nueva contraseña',
+        url: resetUrl,
+        caption: 'Si el botón no se abre, copia este enlace en tu navegador:',
+      },
+      footerNote: 'Si no esperabas este correo, ignóralo y tu contraseña actual seguirá siendo válida.',
+    });
+
+    await transporter.sendMail({
+      from: fromAddress,
+      to: toEmail.trim(),
+      replyTo: config.replyTo?.trim() || undefined,
+      subject: `Restablecer contraseña — ${studio.name}`,
+      html,
+    });
+
+    return {
+      sent: true,
+      message: `Enlace de restablecimiento enviado a ${toEmail.trim()}.`,
+    };
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : 'Error desconocido al enviar correo.';
+    return {
+      sent: false,
+      message: `No se pudo enviar el correo de restablecimiento: ${msg}`,
+    };
   }
 }

@@ -9,6 +9,7 @@ import {
   ImagePlus,
   KeyRound,
   Loader2,
+  Mail,
   RotateCcw,
   Trash2,
   X,
@@ -218,10 +219,17 @@ export function AdminUsers({ barbers, currentUserId }: { barbers: Barber[]; curr
 
   // Reset password modal state
   const [resetTarget, setResetTarget] = useState<AdminUser | null>(null);
+  const [resetMode, setResetMode] = useState<'email' | 'direct'>('email');
   const [newPassword, setNewPassword] = useState('');
   const [showNewPassword, setShowNewPassword] = useState(true);
   const [copiedPwd, setCopiedPwd] = useState(false);
   const [resetting, setResetting] = useState(false);
+  const [emailResetResult, setEmailResetResult] = useState<{
+    sent: boolean;
+    message: string;
+    resetUrl: string;
+  } | null>(null);
+  const [copiedLink, setCopiedLink] = useState(false);
 
   async function load() {
     const res = await apiFetch<{ users: AdminUser[] }>('/api/admin/users');
@@ -308,6 +316,45 @@ export function AdminUsers({ barbers, currentUserId }: { barbers: Barber[]; curr
     }
   }
 
+  async function handleSendResetEmail() {
+    if (!resetTarget) return;
+    setResetting(true);
+    setEmailResetResult(null);
+    setCopiedLink(false);
+    try {
+      const res = await apiFetch<{
+        sent: boolean;
+        skipped?: boolean;
+        message: string;
+        resetUrl: string;
+      }>(`/api/admin/users/${resetTarget.id}/send-reset-email`, {
+        method: 'POST',
+      });
+      setEmailResetResult({
+        sent: res.sent,
+        message: res.message,
+        resetUrl: res.resetUrl,
+      });
+      if (res.sent) {
+        setFeedback({
+          type: 'ok',
+          text: `Correo de restablecimiento enviado a ${resetTarget.email}.`,
+        });
+      }
+    } catch (err) {
+      setEmailResetResult({
+        sent: false,
+        message:
+          err instanceof Error
+            ? err.message
+            : 'No se pudo generar el enlace de restablecimiento.',
+        resetUrl: '',
+      });
+    } finally {
+      setResetting(false);
+    }
+  }
+
   return (
     <div className="space-y-6">
       <div>
@@ -369,6 +416,9 @@ export function AdminUsers({ barbers, currentUserId }: { barbers: Barber[]; curr
                   type="button"
                   onClick={() => {
                     setResetTarget(u);
+                    setResetMode('email');
+                    setEmailResetResult(null);
+                    setCopiedLink(false);
                     setNewPassword(generateRandomPassword());
                     setShowNewPassword(true);
                     setCopiedPwd(false);
@@ -419,68 +469,160 @@ export function AdminUsers({ barbers, currentUserId }: { barbers: Barber[]; curr
               </button>
             </div>
 
-            <form onSubmit={handleResetPassword} className="space-y-4">
-              <div>
-                <label className="block text-xs text-[#9A98A3] mb-1.5">
-                  Nueva contraseña (mínimo 6 caracteres)
-                </label>
-                <div className="flex items-center gap-1.5">
-                  <input
-                    required
-                    minLength={6}
-                    type={showNewPassword ? 'text' : 'password'}
-                    value={newPassword}
-                    onChange={(e) => setNewPassword(e.target.value)}
-                    className="flex-1 bg-[#0E0E10] border border-[#2F2F3A] px-3 py-2 text-sm text-[#F4F3EF] font-mono"
-                  />
+            <div className="grid grid-cols-2 border border-[#272730] bg-[#0E0E10]">
+              <button
+                type="button"
+                onClick={() => {
+                  setResetMode('email');
+                  setEmailResetResult(null);
+                }}
+                className={`py-2 px-3 text-xs font-medium inline-flex items-center justify-center gap-1.5 cursor-pointer ${
+                  resetMode === 'email'
+                    ? 'bg-[#C8A97E] text-[#0E0E10]'
+                    : 'text-[#A9A7B2] hover:text-[#F4F3EF]'
+                }`}
+              >
+                <Mail className="w-3.5 h-3.5" />
+                <span>Enviar enlace</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setResetMode('direct')}
+                className={`py-2 px-3 text-xs font-medium inline-flex items-center justify-center gap-1.5 cursor-pointer ${
+                  resetMode === 'direct'
+                    ? 'bg-[#C8A97E] text-[#0E0E10]'
+                    : 'text-[#A9A7B2] hover:text-[#F4F3EF]'
+                }`}
+              >
+                <KeyRound className="w-3.5 h-3.5" />
+                <span>Ponerla yo</span>
+              </button>
+            </div>
+
+            {resetMode === 'email' ? (
+              <div className="space-y-4">
+                <p className="text-xs leading-relaxed text-[#A9A7B2]">
+                  Se enviará un correo a <strong className="text-[#F4F3EF]">{resetTarget.email}</strong> con un enlace seguro de un solo uso (válido 60 minutos) para que cree su propia contraseña nueva.
+                </p>
+
+                {emailResetResult && (
+                  <div
+                    className={`p-3 border text-xs space-y-2 ${
+                      emailResetResult.sent
+                        ? 'border-[#16A34A]/45 bg-[#16A34A]/10 text-[#7DD3A2]'
+                        : 'border-[#D97706]/45 bg-[#D97706]/10 text-[#E6C57B]'
+                    }`}
+                  >
+                    <p>{emailResetResult.message}</p>
+                    {emailResetResult.resetUrl && (
+                      <div className="flex items-center gap-1.5 pt-1">
+                        <input
+                          readOnly
+                          value={emailResetResult.resetUrl}
+                          className="flex-1 min-w-0 bg-[#0E0E10] border border-[#2F2F3A] px-2 py-1.5 text-[11px] font-mono text-[#F4F3EF]"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => {
+                            navigator.clipboard
+                              .writeText(emailResetResult.resetUrl)
+                              .catch(() => undefined);
+                            setCopiedLink(true);
+                            setTimeout(() => setCopiedLink(false), 1800);
+                          }}
+                          className="p-1.5 bg-[#0E0E10] border border-[#2F2F3A] text-[#C8A97E] hover:border-[#C8A97E] cursor-pointer shrink-0"
+                          title="Copiar enlace"
+                        >
+                          {copiedLink ? <Check className="w-3.5 h-3.5 text-[#7DD3A2]" /> : <Copy className="w-3.5 h-3.5" />}
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                <div className="flex justify-end gap-3 pt-2 border-t border-[#272730]">
                   <button
                     type="button"
-                    onClick={() => setShowNewPassword((v) => !v)}
-                    className="p-2 bg-[#0E0E10] border border-[#2F2F3A] text-[#A9A7B2] hover:text-[#F4F3EF] cursor-pointer"
-                    title="Mostrar u ocultar"
+                    onClick={() => setResetTarget(null)}
+                    className="px-4 py-2 text-xs text-[#A9A7B2] hover:text-[#F4F3EF] cursor-pointer"
                   >
-                    {showNewPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    Cerrar
                   </button>
                   <button
                     type="button"
-                    onClick={() => {
-                      navigator.clipboard.writeText(newPassword).catch(() => undefined);
-                      setCopiedPwd(true);
-                      setTimeout(() => setCopiedPwd(false), 1800);
-                    }}
-                    className="p-2 bg-[#0E0E10] border border-[#2F2F3A] text-[#A9A7B2] hover:text-[#F4F3EF] cursor-pointer"
-                    title="Copiar contraseña"
+                    disabled={resetting}
+                    onClick={handleSendResetEmail}
+                    className="inline-flex items-center gap-2 px-5 py-2 text-xs font-semibold text-[#0E0E10] bg-[#C8A97E] hover:bg-[#D6BC96] cursor-pointer"
                   >
-                    {copiedPwd ? <Check className="w-4 h-4 text-[#7DD3A2]" /> : <Copy className="w-4 h-4" />}
+                    {resetting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Mail className="w-3.5 h-3.5" />}
+                    <span>{emailResetResult ? 'Reenviar enlace' : 'Enviar correo'}</span>
                   </button>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setNewPassword(generateRandomPassword())}
-                  className="mt-2 text-xs text-[#C8A97E] hover:underline cursor-pointer"
-                >
-                  Generar otra contraseña segura
-                </button>
               </div>
+            ) : (
+              <form onSubmit={handleResetPassword} className="space-y-4">
+                <div>
+                  <label className="block text-xs text-[#9A98A3] mb-1.5">
+                    Nueva contraseña (mínimo 6 caracteres)
+                  </label>
+                  <div className="flex items-center gap-1.5">
+                    <input
+                      required
+                      minLength={6}
+                      type={showNewPassword ? 'text' : 'password'}
+                      value={newPassword}
+                      onChange={(e) => setNewPassword(e.target.value)}
+                      className="flex-1 bg-[#0E0E10] border border-[#2F2F3A] px-3 py-2 text-sm text-[#F4F3EF] font-mono"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowNewPassword((v) => !v)}
+                      className="p-2 bg-[#0E0E10] border border-[#2F2F3A] text-[#A9A7B2] hover:text-[#F4F3EF] cursor-pointer"
+                      title="Mostrar u ocultar"
+                    >
+                      {showNewPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        navigator.clipboard.writeText(newPassword).catch(() => undefined);
+                        setCopiedPwd(true);
+                        setTimeout(() => setCopiedPwd(false), 1800);
+                      }}
+                      className="p-2 bg-[#0E0E10] border border-[#2F2F3A] text-[#A9A7B2] hover:text-[#F4F3EF] cursor-pointer"
+                      title="Copiar contraseña"
+                    >
+                      {copiedPwd ? <Check className="w-4 h-4 text-[#7DD3A2]" /> : <Copy className="w-4 h-4" />}
+                    </button>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setNewPassword(generateRandomPassword())}
+                    className="mt-2 text-xs text-[#C8A97E] hover:underline cursor-pointer"
+                  >
+                    Generar otra contraseña segura
+                  </button>
+                </div>
 
-              <div className="flex justify-end gap-3 pt-2 border-t border-[#272730]">
-                <button
-                  type="button"
-                  onClick={() => setResetTarget(null)}
-                  className="px-4 py-2 text-xs text-[#A9A7B2] hover:text-[#F4F3EF] cursor-pointer"
-                >
-                  Cancelar
-                </button>
-                <button
-                  type="submit"
-                  disabled={resetting}
-                  className="inline-flex items-center gap-2 px-5 py-2 text-xs font-semibold text-[#0E0E10] bg-[#C8A97E] hover:bg-[#D6BC96] cursor-pointer"
-                >
-                  {resetting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-                  <span>Guardar nueva contraseña</span>
-                </button>
-              </div>
-            </form>
+                <div className="flex justify-end gap-3 pt-2 border-t border-[#272730]">
+                  <button
+                    type="button"
+                    onClick={() => setResetTarget(null)}
+                    className="px-4 py-2 text-xs text-[#A9A7B2] hover:text-[#F4F3EF] cursor-pointer"
+                  >
+                    Cancelar
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={resetting}
+                    className="inline-flex items-center gap-2 px-5 py-2 text-xs font-semibold text-[#0E0E10] bg-[#C8A97E] hover:bg-[#D6BC96] cursor-pointer"
+                  >
+                    {resetting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                    <span>Guardar nueva contraseña</span>
+                  </button>
+                </div>
+              </form>
+            )}
           </div>
         </div>
       )}

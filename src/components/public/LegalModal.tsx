@@ -30,7 +30,7 @@ export function LegalModal({ studio, locale, initialTab, onClose }: LegalModalPr
     return () => document.removeEventListener('keydown', onKeyDown);
   }, [onClose]);
 
-  const email = studio.email || 'hola@blackboxstudio.es';
+  const email = studio.email || 'hola@boxstudio.es';
 
   return (
     <div

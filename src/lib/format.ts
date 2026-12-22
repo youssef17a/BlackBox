@@ -1,4 +1,124 @@
-import type { AdminRole, AppointmentStatus, Service } from '../types.ts';
+import type { AdminRole, AppointmentStatus, ScheduleDay, Service, TimeShift } from '../types.ts';
+
+export interface AutoBreak {
+  start: string;
+  end: string;
+  minutes: number;
+}
+
+export function timeToMinutesSimple(time: string): number {
+  const match = /^(\d{1,2}):(\d{2})$/.exec((time || '').trim());
+  if (!match) return -1;
+  const h = Number(match[1]);
+  const m = Number(match[2]);
+  if (h < 0 || h > 23 || m < 0 || m > 59) return -1;
+  return h * 60 + m;
+}
+
+export function minutesToTimeSimple(minutes: number): string {
+  const clamped = Math.max(0, Math.min(24 * 60, minutes));
+  const h = Math.floor(clamped / 60);
+  const m = clamped % 60;
+  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+}
+
+export function sanitizeShifts(rawShifts: TimeShift[]): TimeShift[] {
+  const parsed = rawShifts
+    .map((s) => ({
+      start: (s.start || '').trim(),
+      end: (s.end || '').trim(),
+      startMin: timeToMinutesSimple(s.start),
+      endMin: timeToMinutesSimple(s.end),
+    }))
+    .filter((s) => s.startMin >= 0 && s.endMin > s.startMin)
+    .sort((a, b) => a.startMin - b.startMin || a.endMin - b.endMin);
+
+  // Merge overlapping shifts cleanly
+  const merged: Array<{ startMin: number; endMin: number }> = [];
+  for (const s of parsed) {
+    const prev = merged[merged.length - 1];
+    if (prev && s.startMin <= prev.endMin) {
+      prev.endMin = Math.max(prev.endMin, s.endMin);
+    } else {
+      merged.push({ startMin: s.startMin, endMin: s.endMin });
+    }
+  }
+  return merged.map((s) => ({
+    start: minutesToTimeSimple(s.startMin),
+    end: minutesToTimeSimple(s.endMin),
+  }));
+}
+
+export function getEffectiveShifts(day: ScheduleDay): TimeShift[] {
+  if (Array.isArray(day.shifts) && day.shifts.length > 0) {
+    return sanitizeShifts(day.shifts);
+  }
+  const openMin = timeToMinutesSimple(day.openTime);
+  const closeMin = timeToMinutesSimple(day.closeTime);
+  if (openMin < 0 || closeMin <= openMin) return [];
+  const bStart = timeToMinutesSimple(day.breakStart);
+  const bEnd = timeToMinutesSimple(day.breakEnd);
+  if (bStart > openMin && bEnd > bStart && bEnd < closeMin) {
+    return [
+      { start: minutesToTimeSimple(openMin), end: minutesToTimeSimple(bStart) },
+      { start: minutesToTimeSimple(bEnd), end: minutesToTimeSimple(closeMin) },
+    ];
+  }
+  return [{ start: minutesToTimeSimple(openMin), end: minutesToTimeSimple(closeMin) }];
+}
+
+export function getAutoBreaks(shifts: TimeShift[]): AutoBreak[] {
+  const clean = sanitizeShifts(shifts);
+  const breaks: AutoBreak[] = [];
+  for (let i = 0; i < clean.length - 1; i++) {
+    const endMin = timeToMinutesSimple(clean[i].end);
+    const nextStartMin = timeToMinutesSimple(clean[i + 1].start);
+    if (nextStartMin > endMin) {
+      breaks.push({
+        start: clean[i].end,
+        end: clean[i + 1].start,
+        minutes: nextStartMin - endMin,
+      });
+    }
+  }
+  return breaks;
+}
+
+export function getTotalWorkingMinutes(shifts: TimeShift[]): number {
+  return sanitizeShifts(shifts).reduce(
+    (sum, s) => sum + (timeToMinutesSimple(s.end) - timeToMinutesSimple(s.start)),
+    0,
+  );
+}
+
+export function syncScheduleDayFromShifts(day: ScheduleDay, shifts: TimeShift[]): ScheduleDay {
+  const clean = sanitizeShifts(shifts);
+  if (clean.length === 0) {
+    return {
+      ...day,
+      shifts: [],
+      openTime: day.openTime || '09:30',
+      closeTime: day.closeTime || '20:00',
+      breakStart: '',
+      breakEnd: '',
+    };
+  }
+  const breaks = getAutoBreaks(clean);
+  return {
+    ...day,
+    shifts: clean,
+    openTime: clean[0].start,
+    closeTime: clean[clean.length - 1].end,
+    breakStart: breaks[0]?.start || '',
+    breakEnd: breaks[0]?.end || '',
+  };
+}
+
+export function formatDayShiftsSummary(day: ScheduleDay): string {
+  const shifts = getEffectiveShifts(day);
+  if (shifts.length === 0) return `${day.openTime}–${day.closeTime}`;
+  return shifts.map((s) => `${s.start}–${s.end}`).join(' · ');
+}
 
 export const DAY_NAMES_ES = [
   'Domingo',

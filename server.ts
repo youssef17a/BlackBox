@@ -45,10 +45,13 @@ import {
   validateSlotAvailability,
 } from './server/availability.ts';
 import {
+  resolvePublicBaseUrl,
   sendAppointmentNotifications,
+  sendPasswordResetEmail,
   sendTestSmtpEmail,
   verifySmtpConnection,
 } from './server/email.ts';
+import { getEffectiveShifts, syncScheduleDayFromShifts } from './src/lib/format.ts';
 import {
   appendAudit,
   createLocalBackup,
@@ -74,14 +77,36 @@ import {
 const PORT = Number(process.env.PORT) || 3000;
 const isProd = process.env.NODE_ENV === 'production';
 
+const timeShiftSchema = z.object({
+  start: z.string().regex(/^\d{2}:\d{2}$/),
+  end: z.string().regex(/^\d{2}:\d{2}$/),
+});
+
 const scheduleDaySchema = z.object({
   dayOfWeek: z.number().int().min(0).max(6),
   enabled: z.boolean(),
-  openTime: z.string().regex(/^\d{2}:\d{2}$/),
-  closeTime: z.string().regex(/^\d{2}:\d{2}$/),
+  openTime: z.string().regex(/^\d{2}:\d{2}$/).default('09:30'),
+  closeTime: z.string().regex(/^\d{2}:\d{2}$/).default('20:00'),
   breakStart: z.string().default(''),
   breakEnd: z.string().default(''),
+  shifts: z.array(timeShiftSchema).max(6).optional(),
 });
+
+function normalizeScheduleDays(days: ScheduleDay[]): ScheduleDay[] {
+  return days.map((d) => {
+    const effective = d.shifts && d.shifts.length > 0 ? d.shifts : getEffectiveShifts(d);
+    return syncScheduleDayFromShifts(d, effective);
+  });
+}
+
+function hashResetToken(rawToken: string): string {
+  return crypto.createHash('sha256').update(rawToken).digest('hex');
+}
+
+function safeHashEqual(a: string, b: string): boolean {
+  if (!a || !b || a.length !== b.length) return false;
+  return crypto.timingSafeEqual(Buffer.from(a, 'utf8'), Buffer.from(b, 'utf8'));
+}
 
 const publicBookingSchema = z.object({
   serviceId: z.string().min(1),
@@ -193,6 +218,9 @@ async function startServer(): Promise<void> {
       const barberId = String(req.query.barberId || 'auto');
       const date = String(req.query.date || '');
       const ignoreAdvance = req.query.admin === '1';
+      const excludeAppointmentId = req.query.excludeAppointmentId
+        ? String(req.query.excludeAppointmentId)
+        : undefined;
 
       if (!serviceId || !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
         res.status(400).json({ error: 'Servicio y fecha válidos son obligatorios.' });
@@ -212,6 +240,7 @@ async function startServer(): Promise<void> {
           holidays: state.holidays,
           appointments: state.appointments,
           ignoreAdvanceWindow: ignoreAdvance,
+          excludeAppointmentId,
         });
       });
 
@@ -344,6 +373,7 @@ async function startServer(): Promise<void> {
           status: 'confirmed',
           notes: input.notes,
           source: 'web',
+          manageToken: crypto.randomBytes(24).toString('hex'),
           gdprAcceptedAt: now,
           gdprVersion: input.gdprVersion || '1.0',
           locale: input.locale || 'es',
@@ -396,6 +426,385 @@ async function startServer(): Promise<void> {
         appointment: { ...txResult.appointment, emailStatus },
         emailStatus,
       });
+    }),
+  );
+
+  // =========================================================================
+  // PUBLIC SELF-SERVICE BOOKING MANAGEMENT (MODIFY / CANCEL VIA EMAIL LINK)
+  // =========================================================================
+  app.get(
+    '/api/public/manage/:token',
+    asyncHandler(async (req, res) => {
+      const token = String(req.params.token || '').trim();
+      if (!/^[a-f0-9]{24,64}$/i.test(token)) {
+        res.status(404).json({ error: 'Enlace de gestión de cita no válido.' });
+        return;
+      }
+
+      const data = await readDb((state) => {
+        const appt = state.appointments.find((a) => a.manageToken && a.manageToken === token);
+        if (!appt) return null;
+        const service = state.services.find((s) => s.id === appt.serviceId) || null;
+        const eligibleBarbers = state.barbers
+          .filter((b) => b.active)
+          .filter((b) => !service || service.barberIds.length === 0 || service.barberIds.includes(b.id))
+          .sort((a, b) => a.sortOrder - b.sortOrder)
+          .map((b) => ({
+            id: b.id,
+            name: b.name,
+            specialty: b.specialty,
+            avatarUrl: b.avatarUrl,
+          }));
+        return {
+          appointment: {
+            id: appt.id,
+            code: appt.code,
+            clientFirstName: appt.clientFirstName,
+            clientLastName: appt.clientLastName,
+            clientPhone: appt.clientPhone,
+            clientEmail: appt.clientEmail,
+            serviceId: appt.serviceId,
+            serviceSnapshot: appt.serviceSnapshot,
+            barberId: appt.barberId,
+            barberName: appt.barberName,
+            chairName: appt.chairName,
+            date: appt.date,
+            startTime: appt.startTime,
+            endTime: appt.endTime,
+            status: appt.status,
+            notes: appt.notes,
+          },
+          studio: {
+            name: state.studio.name,
+            address: state.studio.address,
+            city: state.studio.city,
+            phone: state.studio.phone,
+            email: state.studio.email,
+            currencySymbol: state.studio.currencySymbol,
+            cancellationPolicy: state.studio.cancellationPolicy,
+            mapsUrl: state.studio.mapsUrl || '',
+            logoUrl: state.studio.logoUrl || '',
+          },
+          barbers: eligibleBarbers,
+        };
+      });
+
+      if (!data) {
+        res.status(404).json({ error: 'No se encontró ninguna reserva asociada a este enlace.' });
+        return;
+      }
+      res.json(data);
+    }),
+  );
+
+  app.put(
+    '/api/public/manage/:token',
+    asyncHandler(async (req, res) => {
+      const token = String(req.params.token || '').trim();
+      if (!/^[a-f0-9]{24,64}$/i.test(token)) {
+        res.status(404).json({ error: 'Enlace de gestión de cita no válido.' });
+        return;
+      }
+
+      const schema = z.object({
+        date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+        time: z.string().regex(/^\d{2}:\d{2}$/),
+        barberId: z.string().min(1),
+        notes: z.string().trim().max(500).optional(),
+      });
+      const parsed = schema.safeParse(req.body);
+      if (!parsed.success) {
+        res.status(400).json({ error: 'Selecciona una fecha, hora y peluquero válidos.' });
+        return;
+      }
+      const input = parsed.data;
+      const startMinutes = parseTimeToMinutes(input.time);
+      if (startMinutes < 0) {
+        res.status(400).json({ error: 'La hora seleccionada no es válida.' });
+        return;
+      }
+
+      const txResult = await mutateDb((state) => {
+        const appt = state.appointments.find((a) => a.manageToken && a.manageToken === token);
+        if (!appt) return { error: 'Reserva no encontrada.', status: 404 as const };
+        if (appt.status === 'cancelled' || appt.status === 'completed' || appt.status === 'no_show') {
+          return {
+            error: 'Esta reserva ya no puede modificarse porque está cancelada o finalizada.',
+            status: 409 as const,
+          };
+        }
+
+        const effectiveService: Service = state.services.find((s) => s.id === appt.serviceId) || {
+          id: appt.serviceId,
+          name: appt.serviceSnapshot.name,
+          description: appt.serviceSnapshot.description,
+          priceCents: appt.serviceSnapshot.priceCents,
+          durationMinutes: appt.serviceSnapshot.durationMinutes,
+          categoryId: '',
+          barberIds: [],
+          active: true,
+          sortOrder: 0,
+          images: [],
+          createdAt: appt.createdAt,
+          updatedAt: appt.updatedAt,
+        };
+
+        const candidateBarbers = state.barbers
+          .filter((b) => b.active)
+          .filter((b) => effectiveService.barberIds.length === 0 || effectiveService.barberIds.includes(b.id))
+          .filter((b) => input.barberId === 'auto' || b.id === input.barberId)
+          .sort((a, b) => a.sortOrder - b.sortOrder);
+
+        if (candidateBarbers.length === 0) {
+          return { error: 'El peluquero seleccionado no está disponible.', status: 409 as const };
+        }
+
+        let chosenBarber: Barber | null = null;
+        let chosenChair: Chair | null = null;
+        let lastReason = 'Ese horario no está disponible. Elige otro turno.';
+
+        for (const barber of candidateBarbers) {
+          const check = validateSlotAvailability({
+            date: input.date,
+            startMinutes,
+            durationMinutes: appt.serviceSnapshot.durationMinutes,
+            barber,
+            service: effectiveService,
+            studio: state.studio,
+            chairs: state.chairs,
+            holidays: state.holidays,
+            appointments: state.appointments,
+            excludeAppointmentId: appt.id,
+          });
+          if (check.ok && check.assignedChair) {
+            chosenBarber = barber;
+            chosenChair = check.assignedChair;
+            break;
+          } else if (check.reason) {
+            lastReason = check.reason;
+          }
+        }
+
+        if (!chosenBarber || !chosenChair) {
+          return { error: lastReason, status: 409 as const };
+        }
+
+        const prevDate = appt.date;
+        const prevTime = appt.startTime;
+        const prevBarberId = appt.barberId;
+        const endMinutes = startMinutes + appt.serviceSnapshot.durationMinutes;
+
+        appt.date = input.date;
+        appt.startTime = formatMinutesToTime(startMinutes);
+        appt.endTime = formatMinutesToTime(endMinutes);
+        appt.startMinutes = startMinutes;
+        appt.endMinutes = endMinutes;
+        appt.barberId = chosenBarber.id;
+        appt.barberName = chosenBarber.name;
+        appt.chairId = chosenChair.id;
+        appt.chairName = chosenChair.name;
+        if (typeof input.notes === 'string') {
+          appt.notes = input.notes;
+        }
+        appt.updatedAt = new Date().toISOString();
+        appt.updatedByName = 'Cliente (enlace web)';
+
+        const event: 'barber_changed' | 'rescheduled' | 'updated' =
+          prevBarberId !== chosenBarber.id
+            ? 'barber_changed'
+            : prevDate !== appt.date || prevTime !== appt.startTime
+              ? 'rescheduled'
+              : 'updated';
+
+        appendAudit(state, {
+          actorName: `${appt.clientFirstName} ${appt.clientLastName}`.trim(),
+          actorEmail: appt.clientEmail,
+          actorRole: 'client',
+          action: 'APPOINTMENT_SELF_UPDATED',
+          entityType: 'appointment',
+          entityId: appt.id,
+          summary: `Reserva ${appt.code} modificada por el cliente (${prevDate} ${prevTime} → ${appt.date} ${appt.startTime}, ${appt.barberName}).`,
+        });
+
+        return {
+          appointment: { ...appt },
+          event,
+          studio: state.studio,
+          smtp: { ...state.smtp },
+          emailTemplates: state.emailTemplates.map((t) => ({ ...t })),
+        };
+      });
+
+      if ('error' in txResult) {
+        res.status(txResult.status ?? 400).json({ error: txResult.error });
+        return;
+      }
+
+      const emailStatus = await sendAppointmentNotifications({
+        event: txResult.event,
+        appointment: txResult.appointment,
+        studio: txResult.studio,
+        config: txResult.smtp,
+        plainPassword: decryptSecret(txResult.smtp.passwordEncrypted),
+        templates: txResult.emailTemplates,
+      });
+
+      await mutateDb((state) => {
+        const stored = state.appointments.find((a) => a.id === txResult.appointment.id);
+        if (stored) stored.emailStatus = emailStatus;
+      });
+
+      res.json({
+        appointment: {
+          id: txResult.appointment.id,
+          code: txResult.appointment.code,
+          clientFirstName: txResult.appointment.clientFirstName,
+          clientLastName: txResult.appointment.clientLastName,
+          clientPhone: txResult.appointment.clientPhone,
+          clientEmail: txResult.appointment.clientEmail,
+          serviceId: txResult.appointment.serviceId,
+          serviceSnapshot: txResult.appointment.serviceSnapshot,
+          barberId: txResult.appointment.barberId,
+          barberName: txResult.appointment.barberName,
+          chairName: txResult.appointment.chairName,
+          date: txResult.appointment.date,
+          startTime: txResult.appointment.startTime,
+          endTime: txResult.appointment.endTime,
+          status: txResult.appointment.status,
+          notes: txResult.appointment.notes,
+        },
+        emailStatus,
+      });
+    }),
+  );
+
+  app.post(
+    '/api/public/manage/:token/cancel',
+    asyncHandler(async (req, res) => {
+      const token = String(req.params.token || '').trim();
+      if (!/^[a-f0-9]{24,64}$/i.test(token)) {
+        res.status(404).json({ error: 'Enlace de gestión de cita no válido.' });
+        return;
+      }
+
+      const txResult = await mutateDb((state) => {
+        const appt = state.appointments.find((a) => a.manageToken && a.manageToken === token);
+        if (!appt) return { error: 'Reserva no encontrada.', status: 404 as const };
+        if (appt.status === 'cancelled') {
+          return { error: 'Esta reserva ya estaba cancelada.', status: 409 as const };
+        }
+        if (appt.status === 'completed') {
+          return { error: 'No se puede cancelar una cita ya finalizada.', status: 409 as const };
+        }
+
+        appt.status = 'cancelled';
+        appt.updatedAt = new Date().toISOString();
+        appt.updatedByName = 'Cliente (enlace web)';
+
+        appendAudit(state, {
+          actorName: `${appt.clientFirstName} ${appt.clientLastName}`.trim(),
+          actorEmail: appt.clientEmail,
+          actorRole: 'client',
+          action: 'APPOINTMENT_SELF_CANCELLED',
+          entityType: 'appointment',
+          entityId: appt.id,
+          summary: `Reserva ${appt.code} cancelada por el cliente desde su enlace de gestión (${appt.date} ${appt.startTime}).`,
+        });
+
+        return {
+          appointment: { ...appt },
+          studio: state.studio,
+          smtp: { ...state.smtp },
+          emailTemplates: state.emailTemplates.map((t) => ({ ...t })),
+        };
+      });
+
+      if ('error' in txResult) {
+        res.status(txResult.status ?? 400).json({ error: txResult.error });
+        return;
+      }
+
+      const emailStatus = await sendAppointmentNotifications({
+        event: 'cancelled',
+        appointment: txResult.appointment,
+        studio: txResult.studio,
+        config: txResult.smtp,
+        plainPassword: decryptSecret(txResult.smtp.passwordEncrypted),
+        templates: txResult.emailTemplates,
+      });
+
+      await mutateDb((state) => {
+        const stored = state.appointments.find((a) => a.id === txResult.appointment.id);
+        if (stored) stored.emailStatus = emailStatus;
+      });
+
+      res.json({
+        appointment: {
+          id: txResult.appointment.id,
+          code: txResult.appointment.code,
+          status: 'cancelled',
+        },
+        emailStatus,
+      });
+    }),
+  );
+
+  // =========================================================================
+  // PUBLIC PASSWORD RESET CONFIRMATION (VIA EMAILED SINGLE-USE LINK)
+  // =========================================================================
+  app.post(
+    '/api/public/reset-password',
+    asyncHandler(async (req, res) => {
+      const schema = z.object({
+        token: z.string().trim().min(20).max(200),
+        newPassword: z.string().min(6, 'Mínimo 6 caracteres.').max(128),
+      });
+      const parsed = schema.safeParse(req.body);
+      if (!parsed.success) {
+        res.status(400).json({ error: 'Introduce un enlace válido y una contraseña de al menos 6 caracteres.' });
+        return;
+      }
+
+      const tokenHash = hashResetToken(parsed.data.token);
+      const nowMs = Date.now();
+
+      const result = await mutateDb((state) => {
+        const user = state.adminUsers.find(
+          (u) => u.passwordResetTokenHash && safeHashEqual(u.passwordResetTokenHash, tokenHash),
+        );
+        if (!user || !user.active || !user.passwordResetExpiresAt) {
+          return { error: 'El enlace de restablecimiento no es válido o ya ha sido utilizado.', status: 400 as const };
+        }
+        const expiresMs = Date.parse(user.passwordResetExpiresAt);
+        if (Number.isNaN(expiresMs) || expiresMs < nowMs) {
+          user.passwordResetTokenHash = '';
+          user.passwordResetExpiresAt = '';
+          return { error: 'El enlace ha caducado. Solicita uno nuevo al administrador.', status: 400 as const };
+        }
+
+        user.passwordHash = hashPassword(parsed.data.newPassword);
+        user.passwordResetTokenHash = '';
+        user.passwordResetExpiresAt = '';
+
+        appendAudit(state, {
+          actorName: user.name,
+          actorEmail: user.email,
+          actorRole: user.role,
+          action: 'USER_PASSWORD_RESET_SELF',
+          entityType: 'user',
+          entityId: user.id,
+          summary: `Contraseña restablecida mediante enlace de correo (${user.email}).`,
+        });
+
+        return { ok: true, email: user.email };
+      });
+
+      if ('error' in result) {
+        res.status(result.status ?? 400).json({ error: result.error });
+        return;
+      }
+
+      res.json({ ok: true, email: result.email });
     }),
   );
 
@@ -951,6 +1360,7 @@ async function startServer(): Promise<void> {
           mapsUrl: sanitizeExternalUrl(parsed.data.mapsUrl),
           logoUrl: sanitizeImageUrl(parsed.data.logoUrl),
           heroImageUrl: sanitizeImageUrl(parsed.data.heroImageUrl) || state.studio.heroImageUrl,
+          schedule: normalizeScheduleDays(parsed.data.schedule as ScheduleDay[]),
         };
         appendAudit(state, {
           ...getActor(req),
@@ -1396,8 +1806,8 @@ async function startServer(): Promise<void> {
           avatarUrl: sanitizeImageUrl(parsed.data.avatarUrl),
           schedule:
             parsed.data.schedule.length === 7
-              ? parsed.data.schedule
-              : (state.studio.schedule as ScheduleDay[]).map((d) => ({ ...d })),
+              ? normalizeScheduleDays(parsed.data.schedule as ScheduleDay[])
+              : normalizeScheduleDays((state.studio.schedule as ScheduleDay[]).map((d) => ({ ...d }))),
         };
         state.barbers.push(created);
         appendAudit(state, {
@@ -1428,7 +1838,10 @@ async function startServer(): Promise<void> {
         if (!found) return null;
         Object.assign(found, parsed.data, {
           avatarUrl: sanitizeImageUrl(parsed.data.avatarUrl),
-          schedule: parsed.data.schedule.length === 7 ? parsed.data.schedule : found.schedule,
+          schedule:
+            parsed.data.schedule.length === 7
+              ? normalizeScheduleDays(parsed.data.schedule as ScheduleDay[])
+              : found.schedule,
         });
         appendAudit(state, {
           ...getActor(req),
@@ -1702,6 +2115,66 @@ async function startServer(): Promise<void> {
         return;
       }
       res.json(result);
+    }),
+  );
+
+  app.post(
+    '/api/admin/users/:id/send-reset-email',
+    requireAuth,
+    requireRole(['super_admin']),
+    asyncHandler(async (req: AuthenticatedRequest, res) => {
+      const rawToken = crypto.randomBytes(32).toString('hex');
+      const tokenHash = hashResetToken(rawToken);
+      const expiresAt = new Date(Date.now() + 60 * 60 * 1000).toISOString(); // 1 hour
+
+      const txResult = await mutateDb((state) => {
+        const found = state.adminUsers.find((u) => u.id === req.params.id);
+        if (!found) return { error: 'Usuario no encontrado.', status: 404 as const };
+        if (!found.active) {
+          return { error: 'El usuario está desactivado.', status: 400 as const };
+        }
+        found.passwordResetTokenHash = tokenHash;
+        found.passwordResetExpiresAt = expiresAt;
+        const baseUrl = resolvePublicBaseUrl(state.studio);
+        const resetUrl = `${baseUrl}/#restablecer/${rawToken}`;
+
+        appendAudit(state, {
+          ...getActor(req),
+          action: 'USER_PASSWORD_RESET_SENT',
+          entityType: 'user',
+          entityId: found.id,
+          summary: `Enlace de restablecimiento de contraseña generado para ${found.name} (${found.email}).`,
+        });
+
+        return {
+          user: toPublicAdmin(found),
+          studio: state.studio,
+          smtp: { ...state.smtp },
+          resetUrl,
+        };
+      });
+
+      if ('error' in txResult) {
+        res.status(txResult.status ?? 400).json({ error: txResult.error });
+        return;
+      }
+
+      const sendResult = await sendPasswordResetEmail({
+        config: txResult.smtp,
+        plainPassword: decryptSecret(txResult.smtp.passwordEncrypted),
+        studio: txResult.studio,
+        toEmail: txResult.user.email,
+        userName: txResult.user.name,
+        resetUrl: txResult.resetUrl,
+      });
+
+      res.json({
+        sent: sendResult.sent,
+        skipped: Boolean(sendResult.skipped),
+        message: sendResult.message,
+        resetUrl: txResult.resetUrl,
+        expiresAt,
+      });
     }),
   );
 
@@ -1991,6 +2464,7 @@ async function startServer(): Promise<void> {
           status: input.status,
           notes: input.notes,
           source: 'admin',
+          manageToken: crypto.randomBytes(24).toString('hex'),
           createdAt: now,
           updatedAt: now,
           updatedByName: actor.actorName,
@@ -2157,6 +2631,9 @@ async function startServer(): Promise<void> {
         appt.endMinutes = endMinutes;
         appt.status = input.status;
         appt.notes = input.notes;
+        if (!appt.manageToken) {
+          appt.manageToken = crypto.randomBytes(24).toString('hex');
+        }
         appt.updatedAt = new Date().toISOString();
         appt.updatedByName = actor.actorName;
 

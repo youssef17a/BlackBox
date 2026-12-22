@@ -242,7 +242,7 @@ export function AdminAuthGate({
                     required
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    placeholder="admin@blackboxstudio.es"
+                    placeholder="admin@boxstudio.es"
                     className="w-full bg-[#0E0E10] border border-[#2F2F3A] px-3.5 py-2.5 text-sm text-[#F4F3EF] focus:outline-none focus:border-[#C8A97E]"
                   />
                 </div>

@@ -25,11 +25,27 @@ import {
 import { LegalModal } from './components/public/LegalModal.tsx';
 import { AdminAuthGate } from './components/admin/AdminAuthGate.tsx';
 import { AdminLayout } from './components/admin/AdminLayout.tsx';
+import { ManageBookingView } from './components/public/ManageBookingView.tsx';
+import { ResetPasswordView } from './components/admin/ResetPasswordView.tsx';
+
+type AppRoute =
+  | { mode: 'public' }
+  | { mode: 'admin' }
+  | { mode: 'manage'; token: string }
+  | { mode: 'reset'; token: string };
+
+function parseHashRoute(hash: string): AppRoute {
+  if (hash === '#admin') return { mode: 'admin' };
+  const manageMatch = /^#cita\/([a-f0-9]{24,64})$/i.exec(hash);
+  if (manageMatch) return { mode: 'manage', token: manageMatch[1] };
+  const resetMatch = /^#restablecer\/([a-f0-9]{20,200})$/i.exec(hash);
+  if (resetMatch) return { mode: 'reset', token: resetMatch[1] };
+  return { mode: 'public' };
+}
 
 export default function App() {
-  const [mode, setMode] = useState<'public' | 'admin'>(() =>
-    window.location.hash === '#admin' ? 'admin' : 'public',
-  );
+  const [route, setRoute] = useState<AppRoute>(() => parseHashRoute(window.location.hash));
+  const mode = route.mode;
   const [locale, setLocale] = useState<SupportedLocale>(() => readStoredLocale());
   const [cookieConsent, setCookieConsent] = useState<CookieConsentState | null>(() =>
     loadCookieConsent(),
@@ -48,7 +64,7 @@ export default function App() {
 
   // Sync <html lang> & <html dir> when viewing the public site
   useEffect(() => {
-    const meta = getLocaleMeta(mode === 'admin' ? 'es' : locale);
+    const meta = getLocaleMeta(mode === 'public' ? locale : 'es');
     document.documentElement.lang = meta.code;
     document.documentElement.dir = meta.dir;
   }, [locale, mode]);
@@ -114,7 +130,7 @@ export default function App() {
 
   useEffect(() => {
     const onHash = () => {
-      setMode(window.location.hash === '#admin' ? 'admin' : 'public');
+      setRoute(parseHashRoute(window.location.hash));
     };
     window.addEventListener('hashchange', onHash);
     return () => window.removeEventListener('hashchange', onHash);
@@ -122,12 +138,12 @@ export default function App() {
 
   function openAdmin() {
     window.location.hash = 'admin';
-    setMode('admin');
+    setRoute({ mode: 'admin' });
   }
 
   function backToSite() {
     window.location.hash = '';
-    setMode('public');
+    setRoute({ mode: 'public' });
   }
 
   function openBooking(service: Service | null) {
@@ -135,7 +151,23 @@ export default function App() {
     setBookingOpen(true);
   }
 
-  if (mode === 'admin') {
+  if (route.mode === 'manage') {
+    return <ManageBookingView token={route.token} onBackToSite={backToSite} />;
+  }
+
+  if (route.mode === 'reset') {
+    return (
+      <ResetPasswordView
+        token={route.token}
+        studioName={catalog?.studio.name || 'BlackBox Studio'}
+        logoUrl={catalog?.studio.logoUrl || ''}
+        onGoToAdmin={openAdmin}
+        onBackToSite={backToSite}
+      />
+    );
+  }
+
+  if (route.mode === 'admin') {
     if (checkingAdmin && !bootstrap) {
       return (
         <div className="min-h-screen bg-[#0E0E10] flex items-center justify-center gap-2 text-sm text-[#9A98A3]">

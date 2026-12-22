@@ -15,13 +15,19 @@ export type EmailTemplateKey =
   | 'appointment_updated'
   | 'appointment_cancelled';
 
+export interface TimeShift {
+  start: string; // "09:30"
+  end: string; // "14:00"
+}
+
 export interface ScheduleDay {
   dayOfWeek: number; // 0 = Domingo, 1 = Lunes, ... 6 = Sábado
   enabled: boolean;
-  openTime: string; // "09:30"
-  closeTime: string; // "20:00"
-  breakStart: string; // "" or "14:00"
-  breakEnd: string; // "" or "15:00"
+  openTime: string; // "09:30" (first shift start, kept in sync for backwards compatibility)
+  closeTime: string; // "20:00" (last shift end, kept in sync for backwards compatibility)
+  breakStart: string; // "" or "14:00" (first auto-calculated gap start)
+  breakEnd: string; // "" or "15:00" (first auto-calculated gap end)
+  shifts?: TimeShift[];
 }
 
 export interface StudioSettings {
@@ -169,6 +175,7 @@ export interface Appointment {
   status: AppointmentStatus;
   notes: string;
   source: 'web' | 'admin';
+  manageToken?: string;
   emailStatus?: string;
   gdprAcceptedAt?: string;
   gdprVersion?: string;

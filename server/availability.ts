@@ -8,6 +8,7 @@ import type {
   Service,
   StudioSettings,
 } from '../src/types.ts';
+import { getAutoBreaks, getEffectiveShifts } from '../src/lib/format.ts';
 
 export const BLOCKING_STATUSES = new Set<Appointment['status']>(['confirmed', 'pending', 'completed']);
 
@@ -162,24 +163,35 @@ export function validateSlotAvailability(params: {
     return { ok: false, reason: `${barber.name} no tiene jornada laboral ese día.` };
   }
 
-  const openMin = parseTimeToMinutes(daySchedule.openTime);
-  const closeMin = parseTimeToMinutes(daySchedule.closeTime);
-  if (openMin < 0 || closeMin <= openMin || startMinutes < openMin || endMinutes > closeMin) {
-    return {
-      ok: false,
-      reason: `El horario seleccionado está fuera de la jornada (${daySchedule.openTime}–${daySchedule.closeTime}).`,
-    };
+  const shifts = getEffectiveShifts(daySchedule);
+  if (shifts.length === 0) {
+    return { ok: false, reason: `${barber.name} no tiene turnos configurados ese día.` };
   }
 
-  if (daySchedule.breakStart && daySchedule.breakEnd) {
-    const bStart = parseTimeToMinutes(daySchedule.breakStart);
-    const bEnd = parseTimeToMinutes(daySchedule.breakEnd);
-    if (bStart >= 0 && bEnd > bStart && intervalsOverlap(startMinutes, endMinutes, bStart, bEnd)) {
+  const fitsShift = shifts.some((s) => {
+    const sStart = parseTimeToMinutes(s.start);
+    const sEnd = parseTimeToMinutes(s.end);
+    return sStart >= 0 && sEnd > sStart && startMinutes >= sStart && endMinutes <= sEnd;
+  });
+
+  if (!fitsShift) {
+    const autoBreaks = getAutoBreaks(shifts);
+    const overlappingBreak = autoBreaks.find((b) => {
+      const bStart = parseTimeToMinutes(b.start);
+      const bEnd = parseTimeToMinutes(b.end);
+      return bStart >= 0 && bEnd > bStart && intervalsOverlap(startMinutes, endMinutes, bStart, bEnd);
+    });
+    if (overlappingBreak) {
       return {
         ok: false,
-        reason: `El intervalo coincide con el descanso de ${barber.name} (${daySchedule.breakStart}–${daySchedule.breakEnd}).`,
+        reason: `El intervalo coincide con el descanso automático (${overlappingBreak.start}–${overlappingBreak.end}).`,
       };
     }
+    const shiftsLabel = shifts.map((s) => `${s.start}–${s.end}`).join(' · ');
+    return {
+      ok: false,
+      reason: `El horario seleccionado está fuera de los turnos disponibles (${shiftsLabel}).`,
+    };
   }
 
   if (!ignoreAdvanceWindow) {
@@ -295,35 +307,40 @@ export function computeAvailableSlots(params: {
   for (const barber of eligibleBarbers) {
     const schedule = getBarberScheduleForDate(barber, date, studio);
     if (!schedule || !schedule.enabled) continue;
-    const openMin = parseTimeToMinutes(schedule.openTime);
-    const closeMin = parseTimeToMinutes(schedule.closeTime);
-    if (openMin < 0 || closeMin <= openMin) continue;
+    const shifts = getEffectiveShifts(schedule);
+    if (shifts.length === 0) continue;
 
-    for (let t = openMin; t + service.durationMinutes <= closeMin; t += step) {
-      const timeStr = formatMinutesToTime(t);
-      if (slotMap.has(timeStr)) continue; // in 'auto' mode keep first balanced available barber
-      const check = validateSlotAvailability({
-        date,
-        startMinutes: t,
-        durationMinutes: service.durationMinutes,
-        barber,
-        service,
-        studio,
-        chairs,
-        holidays,
-        appointments,
-        excludeAppointmentId,
-        ignoreAdvanceWindow,
-      });
-      if (check.ok && check.assignedChair) {
-        slotMap.set(timeStr, {
-          time: timeStr,
-          endTime: formatMinutesToTime(t + service.durationMinutes),
-          barberId: barber.id,
-          barberName: barber.name,
-          chairId: check.assignedChair.id,
-          chairName: check.assignedChair.name,
+    for (const shift of shifts) {
+      const shiftStart = parseTimeToMinutes(shift.start);
+      const shiftEnd = parseTimeToMinutes(shift.end);
+      if (shiftStart < 0 || shiftEnd <= shiftStart) continue;
+
+      for (let t = shiftStart; t + service.durationMinutes <= shiftEnd; t += step) {
+        const timeStr = formatMinutesToTime(t);
+        if (slotMap.has(timeStr)) continue; // in 'auto' mode keep first balanced available barber
+        const check = validateSlotAvailability({
+          date,
+          startMinutes: t,
+          durationMinutes: service.durationMinutes,
+          barber,
+          service,
+          studio,
+          chairs,
+          holidays,
+          appointments,
+          excludeAppointmentId,
+          ignoreAdvanceWindow,
         });
+        if (check.ok && check.assignedChair) {
+          slotMap.set(timeStr, {
+            time: timeStr,
+            endTime: formatMinutesToTime(t + service.durationMinutes),
+            barberId: barber.id,
+            barberName: barber.name,
+            chairId: check.assignedChair.id,
+            chairName: check.assignedChair.name,
+          });
+        }
       }
     }
   }

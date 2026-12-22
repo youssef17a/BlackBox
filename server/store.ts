@@ -31,6 +31,8 @@ export interface StoredAdminUser extends AdminUser {
   mfaSecretEncrypted?: string;
   mfaPendingSecretEncrypted?: string;
   mfaRecoveryCodeHashes?: string[];
+  passwordResetTokenHash?: string;
+  passwordResetExpiresAt?: string;
 }
 
 export interface DatabaseState {
@@ -119,6 +121,8 @@ export function toPublicAdmin(user: StoredAdminUser): AdminUser {
     mfaSecretEncrypted: _mfaSecretEncrypted,
     mfaPendingSecretEncrypted: _mfaPendingSecretEncrypted,
     mfaRecoveryCodeHashes: _mfaRecoveryCodeHashes,
+    passwordResetTokenHash: _passwordResetTokenHash,
+    passwordResetExpiresAt: _passwordResetExpiresAt,
     ...rest
   } = user;
   return {
@@ -129,13 +133,69 @@ export function toPublicAdmin(user: StoredAdminUser): AdminUser {
 
 function defaultSchedule(): ScheduleDay[] {
   return [
-    { dayOfWeek: 1, enabled: true, openTime: '09:30', closeTime: '20:30', breakStart: '14:00', breakEnd: '15:00' },
-    { dayOfWeek: 2, enabled: true, openTime: '09:30', closeTime: '20:30', breakStart: '14:00', breakEnd: '15:00' },
-    { dayOfWeek: 3, enabled: true, openTime: '09:30', closeTime: '20:30', breakStart: '14:00', breakEnd: '15:00' },
-    { dayOfWeek: 4, enabled: true, openTime: '09:30', closeTime: '20:30', breakStart: '14:00', breakEnd: '15:00' },
-    { dayOfWeek: 5, enabled: true, openTime: '09:30', closeTime: '21:00', breakStart: '14:00', breakEnd: '15:00' },
-    { dayOfWeek: 6, enabled: true, openTime: '09:30', closeTime: '18:00', breakStart: '', breakEnd: '' },
-    { dayOfWeek: 0, enabled: false, openTime: '10:00', closeTime: '15:00', breakStart: '', breakEnd: '' },
+    {
+      dayOfWeek: 1,
+      enabled: true,
+      openTime: '09:30',
+      closeTime: '20:30',
+      breakStart: '14:00',
+      breakEnd: '15:00',
+      shifts: [{ start: '09:30', end: '14:00' }, { start: '15:00', end: '20:30' }],
+    },
+    {
+      dayOfWeek: 2,
+      enabled: true,
+      openTime: '09:30',
+      closeTime: '20:30',
+      breakStart: '14:00',
+      breakEnd: '15:00',
+      shifts: [{ start: '09:30', end: '14:00' }, { start: '15:00', end: '20:30' }],
+    },
+    {
+      dayOfWeek: 3,
+      enabled: true,
+      openTime: '09:30',
+      closeTime: '20:30',
+      breakStart: '14:00',
+      breakEnd: '15:00',
+      shifts: [{ start: '09:30', end: '14:00' }, { start: '15:00', end: '20:30' }],
+    },
+    {
+      dayOfWeek: 4,
+      enabled: true,
+      openTime: '09:30',
+      closeTime: '20:30',
+      breakStart: '14:00',
+      breakEnd: '15:00',
+      shifts: [{ start: '09:30', end: '14:00' }, { start: '15:00', end: '20:30' }],
+    },
+    {
+      dayOfWeek: 5,
+      enabled: true,
+      openTime: '09:30',
+      closeTime: '21:00',
+      breakStart: '14:00',
+      breakEnd: '15:00',
+      shifts: [{ start: '09:30', end: '14:00' }, { start: '15:00', end: '21:00' }],
+    },
+    {
+      dayOfWeek: 6,
+      enabled: true,
+      openTime: '09:30',
+      closeTime: '18:00',
+      breakStart: '',
+      breakEnd: '',
+      shifts: [{ start: '09:30', end: '18:00' }],
+    },
+    {
+      dayOfWeek: 0,
+      enabled: false,
+      openTime: '10:00',
+      closeTime: '15:00',
+      breakStart: '',
+      breakEnd: '',
+      shifts: [{ start: '10:00', end: '15:00' }],
+    },
   ];
 }
 
@@ -175,7 +235,7 @@ function createInitialState(): DatabaseState {
       specialty: 'Skin Fade y arquitectura facial',
       bio: 'Más de diez años especializado en degradados a navaja y líneas geométricas limpias.',
       phone: '+34 612 340 101',
-      email: 'mateo@blackboxstudio.es',
+      email: 'mateo@boxstudio.es',
       avatarUrl: '',
       chairId: 'chair-1',
       active: true,
@@ -189,7 +249,7 @@ function createInitialState(): DatabaseState {
       specialty: 'Corte clásico y tijera',
       bio: 'Formado en sastrería capilar clásica, enfocado en volumen natural y textura duradera.',
       phone: '+34 612 340 102',
-      email: 'diego@blackboxstudio.es',
+      email: 'diego@boxstudio.es',
       avatarUrl: '',
       chairId: 'chair-2',
       active: true,
@@ -203,7 +263,7 @@ function createInitialState(): DatabaseState {
       specialty: 'Barba y afeitado tradicional',
       bio: 'Maestro en ritual de toalla caliente, navaja japonesa y cuidado dermatológico de la barba.',
       phone: '+34 612 340 103',
-      email: 'lucas@blackboxstudio.es',
+      email: 'lucas@boxstudio.es',
       avatarUrl: '',
       chairId: 'chair-3',
       active: true,
@@ -217,7 +277,7 @@ function createInitialState(): DatabaseState {
       specialty: 'Low Fade y estilo urbano',
       bio: 'Especialista en degradados bajos y medios adaptados a cada textura y remolino natural.',
       phone: '+34 612 340 104',
-      email: 'adrian@blackboxstudio.es',
+      email: 'adrian@boxstudio.es',
       avatarUrl: '',
       chairId: 'chair-4',
       active: true,
@@ -560,8 +620,8 @@ function createInitialState(): DatabaseState {
       address: 'Carrer de Sant Carles, 12, Ciutat Vella',
       city: '08003 Barcelona',
       phone: '+34 930 000 000',
-      email: 'hola@blackboxstudio.es',
-      website: 'https://blackboxstudio.es',
+      email: 'hola@boxstudio.es',
+      website: 'https://boxstudio.es',
       instagram: '@blackboxstudio',
       mapsUrl: 'https://maps.app.goo.gl/ojsTi8Khqo4fHnWv9',
       logoUrl: '',
@@ -591,9 +651,9 @@ function createInitialState(): DatabaseState {
       requireAuth: true,
       username: '',
       passwordEncrypted: '',
-      fromEmail: 'reservas@blackboxstudio.es',
+      fromEmail: 'reservas@boxstudio.es',
       fromName: 'BlackBox Studio',
-      replyTo: 'hola@blackboxstudio.es',
+      replyTo: 'hola@boxstudio.es',
       adminNotifyEmail: '',
       errorNotifyEmail: '',
       notifyOnCreate: true,

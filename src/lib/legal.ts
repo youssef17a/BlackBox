@@ -25,7 +25,7 @@ export interface LegalCopy {
 
 export function getLegalCopy(studio: StudioSettings, locale: SupportedLocale): LegalCopy {
   const fullAddr = [studio.address, studio.city].filter(Boolean).join(', ');
-  const email = studio.email || 'hola@blackboxstudio.es';
+  const email = studio.email || 'hola@boxstudio.es';
   const phone = studio.phone || '';
   const name = studio.name || 'BlackBox Studio';
 

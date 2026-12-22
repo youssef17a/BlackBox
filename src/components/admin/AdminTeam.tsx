@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react';
 import { Clock, ImagePlus, Loader2, Pencil, Plus, Trash2, X } from 'lucide-react';
 import type { Barber, Chair, Holiday, ScheduleDay, StudioSettings } from '../../types.ts';
 import { apiFetch, uploadImageFile } from '../../lib/api.ts';
-import { DAY_NAMES_ES, DAY_ORDER } from '../../lib/format.ts';
+import { DAY_NAMES_ES, DAY_ORDER, formatDayShiftsSummary } from '../../lib/format.ts';
+import { ShiftScheduleEditor } from './ShiftScheduleEditor.tsx';
 
 interface AdminTeamProps {
   studio: StudioSettings;
@@ -35,6 +36,10 @@ export function AdminTeam({
   const [chairDesc, setChairDesc] = useState('');
   const [studioSchedule, setStudioSchedule] = useState<ScheduleDay[]>(studio.schedule);
   const [savingSchedule, setSavingSchedule] = useState(false);
+
+  useEffect(() => {
+    setStudioSchedule(studio.schedule);
+  }, [studio.schedule]);
 
   const [holStart, setHolStart] = useState('');
   const [holEnd, setHolEnd] = useState('');
@@ -138,11 +143,6 @@ export function AdminTeam({
     }
   }
 
-  function updateScheduleDay(dow: number, patch: Partial<ScheduleDay>) {
-    setStudioSchedule((prev) =>
-      prev.map((d) => (d.dayOfWeek === dow ? { ...d, ...patch } : d)),
-    );
-  }
 
   return (
     <div className="space-y-6">
@@ -337,73 +337,11 @@ export function AdminTeam({
               <div>
                 <h2 className="text-sm font-semibold text-[#F4F3EF]">Horario general del local</h2>
                 <p className="text-xs text-[#9A98A3]">
-                  Define las horas de apertura, cierre y descanso de BlackBox Studio (se muestra en la web pública).
+                  Configura uno o varios turnos por día. El descanso se calcula automáticamente entre turnos consecutivos.
                 </p>
               </div>
             </div>
-            <div className="space-y-2.5">
-              {DAY_ORDER.map((dow) => {
-                const day = studioSchedule.find((d) => d.dayOfWeek === dow) || {
-                  dayOfWeek: dow,
-                  enabled: false,
-                  openTime: '09:30',
-                  closeTime: '20:00',
-                  breakStart: '',
-                  breakEnd: '',
-                };
-                return (
-                  <div
-                    key={dow}
-                    className="grid grid-cols-1 md:grid-cols-12 items-center gap-3 py-2.5 border-b border-[#272730] last:border-b-0 text-xs"
-                  >
-                    <label className="md:col-span-3 flex items-center gap-2 text-[#F4F3EF] cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={day.enabled}
-                        onChange={(e) => updateScheduleDay(dow, { enabled: e.target.checked })}
-                        className="accent-[#C8A97E]"
-                      />
-                      <span className="font-medium">{DAY_NAMES_ES[dow]}</span>
-                    </label>
-                    <div className="md:col-span-4 flex items-center gap-2">
-                      <input
-                        type="time"
-                        disabled={!day.enabled}
-                        value={day.openTime}
-                        onChange={(e) => updateScheduleDay(dow, { openTime: e.target.value })}
-                        className="bg-[#0E0E10] border border-[#2F2F3A] px-2 py-1.5 text-[#F4F3EF] disabled:opacity-40 [color-scheme:dark]"
-                      />
-                      <span className="text-[#7D7B88]">a</span>
-                      <input
-                        type="time"
-                        disabled={!day.enabled}
-                        value={day.closeTime}
-                        onChange={(e) => updateScheduleDay(dow, { closeTime: e.target.value })}
-                        className="bg-[#0E0E10] border border-[#2F2F3A] px-2 py-1.5 text-[#F4F3EF] disabled:opacity-40 [color-scheme:dark]"
-                      />
-                    </div>
-                    <div className="md:col-span-5 flex items-center gap-2">
-                      <span className="text-[#9A98A3] whitespace-nowrap">Descanso:</span>
-                      <input
-                        type="time"
-                        disabled={!day.enabled}
-                        value={day.breakStart}
-                        onChange={(e) => updateScheduleDay(dow, { breakStart: e.target.value })}
-                        className="bg-[#0E0E10] border border-[#2F2F3A] px-2 py-1.5 text-[#F4F3EF] disabled:opacity-40 [color-scheme:dark]"
-                      />
-                      <span className="text-[#7D7B88]">–</span>
-                      <input
-                        type="time"
-                        disabled={!day.enabled}
-                        value={day.breakEnd}
-                        onChange={(e) => updateScheduleDay(dow, { breakEnd: e.target.value })}
-                        className="bg-[#0E0E10] border border-[#2F2F3A] px-2 py-1.5 text-[#F4F3EF] disabled:opacity-40 [color-scheme:dark]"
-                      />
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
+            <ShiftScheduleEditor schedule={studioSchedule} onChange={setStudioSchedule} />
             <div className="pt-2 flex justify-end">
               <button
                 type="button"
@@ -431,7 +369,7 @@ export function AdminTeam({
                 const openDaysSummary = DAY_ORDER.map((dow) => {
                   const d = effSchedule.find((x) => x.dayOfWeek === dow);
                   if (!d || !d.enabled) return null;
-                  return `${DAY_NAMES_ES[dow].slice(0, 3)} ${d.openTime}–${d.closeTime}`;
+                  return `${DAY_NAMES_ES[dow].slice(0, 3)} ${formatDayShiftsSummary(d)}`;
                 })
                   .filter(Boolean)
                   .join(' · ');
@@ -746,76 +684,15 @@ function BarberModal({
 
           {useCustomSchedule && (
             <div className="border-t border-[#272730] pt-3 space-y-2.5">
-              <div className="text-xs text-[#C8A97E] font-medium">
-                Horario individual y descansos de {name || 'este peluquero'}
+              <div>
+                <div className="text-xs text-[#C8A97E] font-medium">
+                  Turnos individuales de {name || 'este peluquero'}
+                </div>
+                <p className="text-[11px] text-[#9A98A3] mt-0.5">
+                  Añade uno o varios turnos por día; el descanso se calcula automáticamente entre ellos.
+                </p>
               </div>
-              {DAY_ORDER.map((dow) => {
-                const day = schedule.find((d) => d.dayOfWeek === dow)!;
-                return (
-                  <div key={dow} className="flex flex-wrap items-center gap-2 text-xs">
-                    <label className="w-20 flex items-center gap-1.5 text-[#F4F3EF] cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={day.enabled}
-                        onChange={(e) =>
-                          setSchedule((prev) =>
-                            prev.map((d) => (d.dayOfWeek === dow ? { ...d, enabled: e.target.checked } : d)),
-                          )
-                        }
-                        className="accent-[#C8A97E]"
-                      />
-                      <span>{DAY_NAMES_ES[dow].slice(0, 3)}</span>
-                    </label>
-                    <input
-                      type="time"
-                      disabled={!day.enabled}
-                      value={day.openTime}
-                      onChange={(e) =>
-                        setSchedule((prev) =>
-                          prev.map((d) => (d.dayOfWeek === dow ? { ...d, openTime: e.target.value } : d)),
-                        )
-                      }
-                      className="bg-[#0E0E10] border border-[#2F2F3A] px-2 py-1 text-[#F4F3EF] disabled:opacity-40 [color-scheme:dark]"
-                    />
-                    <span className="text-[#7D7B88]">–</span>
-                    <input
-                      type="time"
-                      disabled={!day.enabled}
-                      value={day.closeTime}
-                      onChange={(e) =>
-                        setSchedule((prev) =>
-                          prev.map((d) => (d.dayOfWeek === dow ? { ...d, closeTime: e.target.value } : d)),
-                        )
-                      }
-                      className="bg-[#0E0E10] border border-[#2F2F3A] px-2 py-1 text-[#F4F3EF] disabled:opacity-40 [color-scheme:dark]"
-                    />
-                    <span className="text-[#9A98A3] text-[11px] ml-1">Descanso:</span>
-                    <input
-                      type="time"
-                      disabled={!day.enabled}
-                      value={day.breakStart}
-                      onChange={(e) =>
-                        setSchedule((prev) =>
-                          prev.map((d) => (d.dayOfWeek === dow ? { ...d, breakStart: e.target.value } : d)),
-                        )
-                      }
-                      className="bg-[#0E0E10] border border-[#2F2F3A] px-2 py-1 text-[#F4F3EF] disabled:opacity-40 [color-scheme:dark]"
-                    />
-                    <span className="text-[#7D7B88]">–</span>
-                    <input
-                      type="time"
-                      disabled={!day.enabled}
-                      value={day.breakEnd}
-                      onChange={(e) =>
-                        setSchedule((prev) =>
-                          prev.map((d) => (d.dayOfWeek === dow ? { ...d, breakEnd: e.target.value } : d)),
-                        )
-                      }
-                      className="bg-[#0E0E10] border border-[#2F2F3A] px-2 py-1 text-[#F4F3EF] disabled:opacity-40 [color-scheme:dark]"
-                    />
-                  </div>
-                );
-              })}
+              <ShiftScheduleEditor schedule={schedule} onChange={setSchedule} compact />
             </div>
           )}
 

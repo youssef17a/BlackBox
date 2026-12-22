@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { ArrowRight, Calendar, Clock, ExternalLink, MapPin, Menu, Phone, X } from 'lucide-react';
 import type { PublicCatalogResponse, Service } from '../../types.ts';
-import { DAY_ORDER, formatCurrency, getPrimaryServiceImage } from '../../lib/format.ts';
+import { DAY_ORDER, formatCurrency, formatDayShiftsSummary, getPrimaryServiceImage } from '../../lib/format.ts';
 import {
   formatDurationLocalized,
   getLocaleMeta,
@@ -461,13 +461,9 @@ export function PublicView({
                         className="flex items-center justify-between py-2.5 border-b border-[#272730] text-xs"
                       >
                         <span className="text-[#F4F3EF]">{t.days[dow]}</span>
-                        <span className="font-mono text-[11px] text-[#A9A7B2] tabular-nums" dir="ltr">
+                        <span className="font-mono text-[11px] text-[#A9A7B2] tabular-nums text-end" dir="ltr">
                           {day && day.enabled
-                            ? `${day.openTime} – ${day.closeTime}${
-                                day.breakStart && day.breakEnd
-                                  ? ` · ${day.breakStart}–${day.breakEnd}`
-                                  : ''
-                              }`
+                            ? formatDayShiftsSummary(day)
                             : t.location.closed}
                         </span>
                       </div>

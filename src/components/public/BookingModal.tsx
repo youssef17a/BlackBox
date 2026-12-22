@@ -621,6 +621,21 @@ export function BookingModal({
                   ? `${t.emailStatusPrefix} ${emailStatus}.`
                   : `${t.emailSentFallback} ${confirmedAppointment.clientEmail}.`}
               </div>
+
+              {confirmedAppointment.manageToken && (
+                <div className="p-4 bg-[#0E0E10] border border-[#272730] text-center space-y-2">
+                  <p className="text-xs text-[#A9A7B2]">
+                    También puedes gestionar, modificar o cancelar tu reserva desde este enlace:
+                  </p>
+                  <a
+                    href={`#cita/${confirmedAppointment.manageToken}`}
+                    onClick={onClose}
+                    className="inline-block px-4 py-2 text-xs font-medium text-[#C8A97E] border border-[#C8A97E]/45 hover:bg-[#C8A97E]/10"
+                  >
+                    Gestionar o cancelar mi cita
+                  </a>
+                </div>
+              )}
             </div>
           )}
         </div>
