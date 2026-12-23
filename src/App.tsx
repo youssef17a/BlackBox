@@ -58,6 +58,7 @@ export default function App() {
   const [catalogError, setCatalogError] = useState('');
   const [bookingOpen, setBookingOpen] = useState(false);
   const [bookingService, setBookingService] = useState<Service | null>(null);
+  const [bookingBarberId, setBookingBarberId] = useState<string | null>(null);
 
   const [bootstrap, setBootstrap] = useState<AdminBootstrapResponse | null>(null);
   const [adminUser, setAdminUser] = useState<AdminUser | null>(null);
@@ -147,8 +148,9 @@ export default function App() {
     setRoute({ mode: 'public' });
   }
 
-  function openBooking(service: Service | null) {
+  function openBooking(service: Service | null, barberId: string | null = null) {
     setBookingService(service);
+    setBookingBarberId(barberId);
     setBookingOpen(true);
   }
 
@@ -244,7 +246,11 @@ export default function App() {
           catalog={catalog}
           locale={locale}
           initialService={bookingService}
-          onClose={() => setBookingOpen(false)}
+          initialBarberId={bookingBarberId}
+          onClose={() => {
+            setBookingOpen(false);
+            setBookingBarberId(null);
+          }}
           onOpenPrivacy={() => setLegalTab('privacy')}
           onBooked={() => {
             loadCatalog();

@@ -33,6 +33,7 @@ interface BookingModalProps {
   catalog: PublicCatalogResponse;
   locale: SupportedLocale;
   initialService: Service | null;
+  initialBarberId?: string | null;
   onClose: () => void;
   onOpenPrivacy: () => void;
   onBooked?: (appointment: Appointment) => void;
@@ -44,6 +45,7 @@ export function BookingModal({
   catalog,
   locale,
   initialService,
+  initialBarberId = null,
   onClose,
   onOpenPrivacy,
   onBooked,
@@ -52,9 +54,11 @@ export function BookingModal({
   const t = TRANSLATIONS[locale].booking;
   const isRtl = getLocaleMeta(locale).dir === 'rtl';
 
-  const [step, setStep] = useState<Step>(initialService ? 'barber' : 'service');
+  const [step, setStep] = useState<Step>(
+    initialService ? (initialBarberId ? 'datetime' : 'barber') : 'service',
+  );
   const [selectedService, setSelectedService] = useState<Service | null>(initialService);
-  const [selectedBarberId, setSelectedBarberId] = useState<string>('auto');
+  const [selectedBarberId, setSelectedBarberId] = useState<string>(initialBarberId || 'auto');
   const [date, setDate] = useState<string>(formatTodayISO());
   const [slots, setSlots] = useState<AvailableSlot[]>([]);
   const [loadingSlots, setLoadingSlots] = useState(false);
@@ -213,7 +217,12 @@ export function BookingModal({
                 {t.selectServiceIntro} {studio.name}.
               </p>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                {services.map((srv) => {
+                {(initialBarberId
+                  ? services.filter(
+                      (s) => s.barberIds.length === 0 || s.barberIds.includes(initialBarberId),
+                    )
+                  : services
+                ).map((srv) => {
                   const selected = selectedService?.id === srv.id;
                   const localizedName = getLocalizedServiceName(srv, locale);
                   return (
@@ -222,8 +231,16 @@ export function BookingModal({
                       type="button"
                       onClick={() => {
                         setSelectedService(srv);
-                        setSelectedBarberId('auto');
-                        setStep('barber');
+                        if (
+                          initialBarberId &&
+                          (srv.barberIds.length === 0 || srv.barberIds.includes(initialBarberId))
+                        ) {
+                          setSelectedBarberId(initialBarberId);
+                          setStep('datetime');
+                        } else {
+                          setSelectedBarberId('auto');
+                          setStep('barber');
+                        }
                       }}
                       className={`text-start border p-4 transition-colors flex gap-4 items-center cursor-pointer ${
                         selected

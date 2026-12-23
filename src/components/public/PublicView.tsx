@@ -50,7 +50,7 @@ interface PublicViewProps {
   catalog: PublicCatalogResponse;
   locale: SupportedLocale;
   onLocaleChange: (next: SupportedLocale) => void;
-  onBookService: (service: Service | null) => void;
+  onBookService: (service: Service | null, barberId?: string | null) => void;
   onOpenAdmin: () => void;
   onOpenLegal: (tab: LegalTabId) => void;
   onOpenCookiePrefs: () => void;
@@ -111,6 +111,12 @@ export function PublicView({
           {/* Zone 2: 3 clean single-line text links */}
           <nav className="hidden md:flex items-center gap-8 text-sm font-medium text-[#A9A7B2]">
             <a
+              href="#ubicacion"
+              className="hover:text-[#F4F3EF] transition-colors whitespace-nowrap shrink-0"
+            >
+              {t.nav.location}
+            </a>
+            <a
               href="#servicios"
               className="hover:text-[#F4F3EF] transition-colors whitespace-nowrap shrink-0"
             >
@@ -121,12 +127,6 @@ export function PublicView({
               className="hover:text-[#F4F3EF] transition-colors whitespace-nowrap shrink-0"
             >
               {t.nav.barbers}
-            </a>
-            <a
-              href="#ubicacion"
-              className="hover:text-[#F4F3EF] transition-colors whitespace-nowrap shrink-0"
-            >
-              {t.nav.location}
             </a>
           </nav>
 
@@ -159,6 +159,13 @@ export function PublicView({
         {mobileMenuOpen && (
           <nav className="md:hidden border-t border-[#272730] bg-[#151519] px-6 py-4 flex flex-col gap-3 text-sm font-medium">
             <a
+              href="#ubicacion"
+              onClick={() => setMobileMenuOpen(false)}
+              className="py-1.5 text-[#F4F3EF]"
+            >
+              {t.nav.location}
+            </a>
+            <a
               href="#servicios"
               onClick={() => setMobileMenuOpen(false)}
               className="py-1.5 text-[#F4F3EF]"
@@ -171,13 +178,6 @@ export function PublicView({
               className="py-1.5 text-[#F4F3EF]"
             >
               {t.nav.barbers}
-            </a>
-            <a
-              href="#ubicacion"
-              onClick={() => setMobileMenuOpen(false)}
-              className="py-1.5 text-[#F4F3EF]"
-            >
-              {t.nav.location}
             </a>
           </nav>
         )}
@@ -271,162 +271,9 @@ export function PublicView({
           </div>
         </section>
 
-        {/* Public Service Catalog */}
-        <section id="servicios" className="max-w-[1280px] mx-auto px-6 py-16 lg:py-22">
-          <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 pb-8 border-b border-[#272730]">
-            <div>
-              <p className="text-xs text-[#C8A97E] mb-2">{t.catalog.eyebrow}</p>
-              <h2 className="font-display text-3xl lg:text-4xl font-semibold text-[#F4F3EF]">
-                {t.catalog.title}
-              </h2>
-            </div>
-
-            {/* Interactive category filter controls */}
-            <div className="flex flex-wrap items-center gap-1 p-1 bg-[#151519] border border-[#272730]">
-              <button
-                type="button"
-                onClick={() => setSelectedCategory('all')}
-                className={`px-3.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                  selectedCategory === 'all'
-                    ? 'bg-[#C8A97E] text-[#0E0E10]'
-                    : 'text-[#A9A7B2] hover:text-[#F4F3EF]'
-                }`}
-              >
-                {t.catalog.all} ({services.length})
-              </button>
-              {categories.map((cat) => {
-                const count = services.filter((s) => s.categoryId === cat.id).length;
-                return (
-                  <button
-                    key={cat.id}
-                    type="button"
-                    onClick={() => setSelectedCategory(cat.id)}
-                    className={`px-3.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                      selectedCategory === cat.id
-                        ? 'bg-[#C8A97E] text-[#0E0E10]'
-                        : 'text-[#A9A7B2] hover:text-[#F4F3EF]'
-                    }`}
-                  >
-                    {getLocalizedCategoryName(cat, locale)} ({count})
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          {filteredServices.length === 0 ? (
-            <div className="py-16 text-center text-[#9A98A3]">{t.catalog.empty}</div>
-          ) : (
-            <div className="mt-10 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-7">
-              {filteredServices.map((service) => {
-                const imageUrl = getPrimaryServiceImage(service);
-                const categoryName =
-                  categoryNameById.get(service.categoryId) || t.catalog.fallbackCategory;
-                const localizedName = getLocalizedServiceName(service, locale);
-                return (
-                  <article
-                    key={service.id}
-                    className="group flex flex-col bg-[#151519] border border-[#272730] hover:border-[#3D3D4A] transition-colors"
-                  >
-                    <div className="aspect-[4/3] w-full overflow-hidden bg-[#1C1C22] border-b border-[#272730]">
-                      <ImageWithFallback
-                        src={imageUrl}
-                        alt={localizedName}
-                        className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
-                        fallbackTitle={localizedName}
-                        fallbackSubtitle={categoryName}
-                      />
-                    </div>
-
-                    <div className="p-6 flex-1 flex flex-col">
-                      <div className="flex items-center justify-between gap-2 text-xs text-[#9A98A3]">
-                        <span>{categoryName}</span>
-                        <span className="font-mono tabular-nums">
-                          {formatDurationLocalized(service.durationMinutes, locale)}
-                        </span>
-                      </div>
-
-                      <h3 className="mt-2 font-display text-2xl font-semibold text-[#F4F3EF] leading-snug">
-                        {localizedName}
-                      </h3>
-
-                      <p className="mt-2.5 text-sm leading-relaxed text-[#A9A7B2] line-clamp-3 flex-1">
-                        {service.description}
-                      </p>
-
-                      <div className="mt-6 pt-4 border-t border-[#272730] flex items-center justify-between gap-4">
-                        <span className="font-mono text-lg font-medium text-[#F4F3EF] tabular-nums">
-                          {formatCurrency(service.priceCents, studio.currencySymbol)}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => onBookService(service)}
-                          className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-[#0E0E10] bg-[#C8A97E] hover:bg-[#D6BC96] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-                        >
-                          <span>{t.catalog.book}</span>
-                          <ArrowRight className={`w-3.5 h-3.5 ${isRtl ? 'rotate-180' : ''}`} />
-                        </button>
-                      </div>
-                    </div>
-                  </article>
-                );
-              })}
-            </div>
-          )}
-        </section>
-
-        {/* Barbers & Team Section */}
-        <section id="equipo" className="border-t border-[#272730] bg-[#121216]">
-          <div className="max-w-[1280px] mx-auto px-6 py-16 lg:py-22">
-            <div className="max-w-xl mb-10">
-              <p className="text-xs text-[#C8A97E] mb-2">{t.team.eyebrow}</p>
-              <h2 className="font-display text-3xl lg:text-4xl font-semibold text-[#F4F3EF]">
-                {t.team.title}
-              </h2>
-              <p className="mt-3 text-sm leading-relaxed text-[#A9A7B2]">{t.team.subtitle}</p>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-              {barbers.map((barber) => (
-                <div
-                  key={barber.id}
-                  className="bg-[#151519] border border-[#272730] p-6 flex flex-col justify-between gap-5"
-                >
-                  <div>
-                    <div className="w-12 h-12 bg-[#1C1C22] border border-[#2F2F3A] flex items-center justify-center font-display text-xl font-semibold text-[#C8A97E] overflow-hidden">
-                      {barber.avatarUrl ? (
-                        <img
-                          src={barber.avatarUrl}
-                          alt={barber.name}
-                          referrerPolicy="no-referrer"
-                          className="w-full h-full object-cover"
-                        />
-                      ) : (
-                        barber.name
-                          .split(' ')
-                          .map((p) => p[0])
-                          .slice(0, 2)
-                          .join('')
-                      )}
-                    </div>
-                    <h3 className="mt-4 text-base font-semibold text-[#F4F3EF]">{barber.name}</h3>
-                    <p className="mt-1 text-xs text-[#C8A97E]">{barber.specialty}</p>
-                    <p className="mt-3 text-xs leading-relaxed text-[#9A98A3]">{barber.bio}</p>
-                  </div>
-                  <div className="pt-3 border-t border-[#272730] text-xs text-[#9A98A3]">
-                    {barber.chairId
-                      ? chairNameById.get(barber.chairId) || t.team.assignedStation
-                      : t.team.rotatingStation}
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        </section>
-
-        {/* Studio Hours & Location */}
-        <section id="ubicacion" className="border-t border-[#272730] max-w-[1280px] mx-auto px-6 py-16 lg:py-22">
-          <div id="estudio" className="grid grid-cols-1 lg:grid-cols-12 gap-12">
+        {/* Studio Info, Hours & Location (right after hero) */}
+        <section id="ubicacion" className="bg-[#0E0E10] border-b border-[#272730]">
+          <div id="estudio" className="max-w-[1280px] mx-auto px-6 py-14 lg:py-20 grid grid-cols-1 lg:grid-cols-12 gap-12">
             <div className="lg:col-span-5 flex flex-col justify-between gap-8">
               <div>
                 <p className="text-xs text-[#C8A97E] mb-2">{t.location.eyebrow}</p>
@@ -567,6 +414,180 @@ export function PublicView({
                   </a>
                 </div>
               </div>
+            </div>
+          </div>
+        </section>
+
+        {/* Public Service Catalog */}
+        <section id="servicios" className="bg-[#121216] border-b border-[#272730]">
+          <div className="max-w-[1280px] mx-auto px-6 py-16 lg:py-22">
+            <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 pb-8 border-b border-[#272730]">
+              <div>
+                <p className="text-xs text-[#C8A97E] mb-2">{t.catalog.eyebrow}</p>
+                <h2 className="font-display text-3xl lg:text-4xl font-semibold text-[#F4F3EF]">
+                  {t.catalog.title}
+                </h2>
+              </div>
+
+              {/* Interactive category filter controls */}
+              <div className="flex flex-wrap items-center gap-1 p-1 bg-[#151519] border border-[#272730]">
+                <button
+                  type="button"
+                  onClick={() => setSelectedCategory('all')}
+                  className={`px-3.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                    selectedCategory === 'all'
+                      ? 'bg-[#C8A97E] text-[#0E0E10]'
+                      : 'text-[#A9A7B2] hover:text-[#F4F3EF]'
+                  }`}
+                >
+                  {t.catalog.all} ({services.length})
+                </button>
+                {categories.map((cat) => {
+                  const count = services.filter((s) => s.categoryId === cat.id).length;
+                  return (
+                    <button
+                      key={cat.id}
+                      type="button"
+                      onClick={() => setSelectedCategory(cat.id)}
+                      className={`px-3.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                        selectedCategory === cat.id
+                          ? 'bg-[#C8A97E] text-[#0E0E10]'
+                          : 'text-[#A9A7B2] hover:text-[#F4F3EF]'
+                      }`}
+                    >
+                      {getLocalizedCategoryName(cat, locale)} ({count})
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {filteredServices.length === 0 ? (
+              <div className="py-16 text-center text-[#9A98A3]">{t.catalog.empty}</div>
+            ) : (
+              <div className="mt-10 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-7">
+                {filteredServices.map((service) => {
+                  const imageUrl = getPrimaryServiceImage(service);
+                  const categoryName =
+                    categoryNameById.get(service.categoryId) || t.catalog.fallbackCategory;
+                  const localizedName = getLocalizedServiceName(service, locale);
+                  return (
+                    <article
+                      key={service.id}
+                      className="group flex flex-col bg-[#151519] border border-[#272730] hover:border-[#3D3D4A] transition-colors"
+                    >
+                      <div className="aspect-[4/3] w-full overflow-hidden bg-[#1C1C22] border-b border-[#272730]">
+                        <ImageWithFallback
+                          src={imageUrl}
+                          alt={localizedName}
+                          className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+                          fallbackTitle={localizedName}
+                          fallbackSubtitle={categoryName}
+                        />
+                      </div>
+
+                      <div className="p-6 flex-1 flex flex-col">
+                        <div className="flex items-center justify-between gap-2 text-xs text-[#9A98A3]">
+                          <span>{categoryName}</span>
+                          <span className="font-mono tabular-nums">
+                            {formatDurationLocalized(service.durationMinutes, locale)}
+                          </span>
+                        </div>
+
+                        <h3 className="mt-2 font-display text-2xl font-semibold text-[#F4F3EF] leading-snug">
+                          {localizedName}
+                        </h3>
+
+                        <p className="mt-2.5 text-sm leading-relaxed text-[#A9A7B2] line-clamp-3 flex-1">
+                          {service.description}
+                        </p>
+
+                        <div className="mt-6 pt-4 border-t border-[#272730] flex items-center justify-between gap-4">
+                          <span className="font-mono text-lg font-medium text-[#F4F3EF] tabular-nums">
+                            {formatCurrency(service.priceCents, studio.currencySymbol)}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => onBookService(service)}
+                            className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-[#0E0E10] bg-[#C8A97E] hover:bg-[#D6BC96] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                          >
+                            <span>{t.catalog.book}</span>
+                            <ArrowRight className={`w-3.5 h-3.5 ${isRtl ? 'rotate-180' : ''}`} />
+                          </button>
+                        </div>
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        </section>
+
+        {/* Barbers & Team Section (last band; compact name + booking button on mobile) */}
+        <section id="equipo" className="bg-[#0E0E10]">
+          <div className="max-w-[1280px] mx-auto px-6 py-14 lg:py-22">
+            <div className="max-w-xl mb-8 md:mb-10">
+              <p className="text-xs text-[#C8A97E] mb-2">{t.team.eyebrow}</p>
+              <h2 className="font-display text-3xl lg:text-4xl font-semibold text-[#F4F3EF]">
+                {t.team.title}
+              </h2>
+              <p className="hidden md:block mt-3 text-sm leading-relaxed text-[#A9A7B2]">
+                {t.team.subtitle}
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3 md:gap-6">
+              {barbers.map((barber) => (
+                <div
+                  key={barber.id}
+                  className="bg-[#151519] border border-[#272730] px-4 py-3.5 md:p-6 flex flex-row md:flex-col items-center md:items-stretch justify-between gap-4 md:gap-5"
+                >
+                  <div className="min-w-0">
+                    <div className="hidden md:flex w-12 h-12 bg-[#1C1C22] border border-[#2F2F3A] items-center justify-center font-display text-xl font-semibold text-[#C8A97E] overflow-hidden">
+                      {barber.avatarUrl ? (
+                        <img
+                          src={barber.avatarUrl}
+                          alt={barber.name}
+                          referrerPolicy="no-referrer"
+                          className="w-full h-full object-cover"
+                        />
+                      ) : (
+                        barber.name
+                          .split(' ')
+                          .map((p) => p[0])
+                          .slice(0, 2)
+                          .join('')
+                      )}
+                    </div>
+                    <h3 className="md:mt-4 text-sm md:text-base font-semibold text-[#F4F3EF] truncate md:whitespace-normal">
+                      {barber.name}
+                    </h3>
+                    <p className="hidden md:block mt-1 text-xs text-[#C8A97E]">
+                      {barber.specialty}
+                    </p>
+                    <p className="hidden md:block mt-3 text-xs leading-relaxed text-[#9A98A3]">
+                      {barber.bio}
+                    </p>
+                  </div>
+
+                  <div className="shrink-0 md:shrink md:pt-3 md:border-t md:border-[#272730] flex items-center justify-between gap-3">
+                    <span className="hidden md:inline text-xs text-[#9A98A3] truncate">
+                      {barber.chairId
+                        ? chairNameById.get(barber.chairId) || t.team.assignedStation
+                        : t.team.rotatingStation}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => onBookService(null, barber.id)}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-[#0E0E10] bg-[#C8A97E] hover:bg-[#D6BC96] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                    >
+                      <Calendar className="w-3.5 h-3.5 shrink-0" />
+                      <span>{t.catalog.book}</span>
+                    </button>
+                  </div>
+                </div>
+              ))}
             </div>
           </div>
         </section>
