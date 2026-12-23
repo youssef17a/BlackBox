@@ -34,6 +34,7 @@ import type { LegalTabId } from '../../lib/legal.ts';
 import { ImageWithFallback } from '../ui/ImageWithFallback.tsx';
 import { BrandLogo } from '../ui/BrandLogo.tsx';
 import { LanguageSwitcher } from '../ui/LanguageSwitcher.tsx';
+import { PWAInstallButton } from '../ui/PWAInstallButton.tsx';
 
 const DEFAULT_MAPS_URL = 'https://maps.app.goo.gl/ojsTi8Khqo4fHnWv9';
 const OSM_EMBED_URL =
@@ -504,6 +505,7 @@ export function PublicView({
                       <span>{t.location.instagramBtn}</span>
                     </a>
                   )}
+                  <PWAInstallButton locale={locale} variant="outline" />
                 </div>
 
                 {studioCopy.cancellationPolicy && (
@@ -622,6 +624,7 @@ export function PublicView({
               >
                 {t.footer.locationLink}
               </a>
+              <PWAInstallButton locale={locale} variant="subtle" />
             </div>
           </div>
 

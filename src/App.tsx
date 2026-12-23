@@ -27,6 +27,7 @@ import { AdminAuthGate } from './components/admin/AdminAuthGate.tsx';
 import { AdminLayout } from './components/admin/AdminLayout.tsx';
 import { ManageBookingView } from './components/public/ManageBookingView.tsx';
 import { ResetPasswordView } from './components/admin/ResetPasswordView.tsx';
+import { OfflineIndicator } from './components/ui/OfflineIndicator.tsx';
 
 type AppRoute =
   | { mode: 'public' }
@@ -270,6 +271,8 @@ export default function App() {
           onOpenCookiePolicy={() => setLegalTab('cookies')}
         />
       )}
+
+      <OfflineIndicator />
     </>
   );
 }

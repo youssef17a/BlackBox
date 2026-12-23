@@ -32,6 +32,7 @@ import type {
 import { apiFetch, clearAuthToken } from '../../lib/api.ts';
 import { ROLE_LABELS } from '../../lib/format.ts';
 import { BrandLogo } from '../ui/BrandLogo.tsx';
+import { PWAInstallButton } from '../ui/PWAInstallButton.tsx';
 import { AdminDashboard } from './AdminDashboard.tsx';
 import { AdminAppointmentsBoard } from './AdminAppointmentsBoard.tsx';
 import { AdminCalendar } from './AdminCalendar.tsx';
@@ -194,6 +195,7 @@ export function AdminLayout({
             <div className="text-[#9A98A3] mt-0.5">{ROLE_LABELS[user.role]}</div>
           </div>
           <div className="flex flex-col gap-1.5 text-xs">
+            <PWAInstallButton locale="es" variant="sidebar" />
             <button
               type="button"
               onClick={onBackToSite}
@@ -247,6 +249,7 @@ export function AdminLayout({
               })}
             </nav>
             <div className="p-4 border-t border-[#272730] space-y-2 text-xs">
+              <PWAInstallButton locale="es" variant="sidebar" />
               <button type="button" onClick={onBackToSite} className="block text-[#A9A7B2]">
                 Ver página pública
               </button>
