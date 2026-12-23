@@ -3048,6 +3048,26 @@ async function startServer(): Promise<void> {
       server: { middlewareMode: true, hmr: false, ws: false },
       appType: 'spa',
     });
+    // Vite 8 injects transport.connect(...) in /@vite/client even when hmr/ws are false
+    // in Express middlewareMode, which causes a spurious WebSocket error on port 24678.
+    app.get('/@vite/client', async (_req, res, next) => {
+      try {
+        const result = await vite.transformRequest('/@vite/client');
+        if (!result?.code) {
+          next();
+          return;
+        }
+        const patched = result.code.replace(
+          'transport.connect(createHMRHandler(handleMessage));',
+          '/* WebSocket HMR disabled in middlewareMode */ transport.send = async () => {}; transport.invoke = async () => undefined;',
+        );
+        res.setHeader('Content-Type', 'text/javascript; charset=utf-8');
+        res.setHeader('Cache-Control', 'no-cache');
+        res.send(patched);
+      } catch (err) {
+        next(err);
+      }
+    });
     app.use(vite.middlewares);
   } else {
     const distDir = path.resolve(process.cwd(), 'dist');
