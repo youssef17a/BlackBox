@@ -181,6 +181,39 @@ export function AdminStudioSettings({
           </div>
         </div>
 
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2 border-t border-[#272730]">
+          <div>
+            <label className="block text-xs text-[#9A98A3] mb-1">
+              WhatsApp (número con prefijo o enlace)
+            </label>
+            <input
+              type="text"
+              placeholder="+34 612 345 678 o https://wa.me/34612345678"
+              value={form.whatsapp || ''}
+              onChange={(e) => setForm({ ...form, whatsapp: e.target.value })}
+              className="w-full bg-[#0E0E10] border border-[#2F2F3A] px-3 py-2 text-sm text-[#F4F3EF] font-mono"
+            />
+            <p className="mt-1 text-[11px] text-[#7D7B88]">
+              Si lo dejas vacío, el botón de WhatsApp usará el teléfono principal.
+            </p>
+          </div>
+          <div>
+            <label className="block text-xs text-[#9A98A3] mb-1">
+              Instagram (@usuario o enlace)
+            </label>
+            <input
+              type="text"
+              placeholder="@boxstudio o https://instagram.com/boxstudio"
+              value={form.instagram || ''}
+              onChange={(e) => setForm({ ...form, instagram: e.target.value })}
+              className="w-full bg-[#0E0E10] border border-[#2F2F3A] px-3 py-2 text-sm text-[#F4F3EF]"
+            />
+            <p className="mt-1 text-[11px] text-[#7D7B88]">
+              Se abrirá directamente al pulsar el botón o el enlace de Instagram.
+            </p>
+          </div>
+        </div>
+
         <div>
           <label className="block text-xs text-[#9A98A3] mb-1">Enlace de Google Maps</label>
           <input

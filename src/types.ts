@@ -37,6 +37,7 @@ export interface StudioSettings {
   address: string;
   city: string;
   phone: string;
+  whatsapp?: string;
   email: string;
   website: string;
   instagram: string;

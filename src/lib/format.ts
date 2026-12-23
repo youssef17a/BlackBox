@@ -120,6 +120,34 @@ export function formatDayShiftsSummary(day: ScheduleDay): string {
   return shifts.map((s) => `${s.start}–${s.end}`).join(' · ');
 }
 
+export function buildTelHref(phone: string | undefined): string {
+  const cleaned = (phone || '').trim().replace(/[^\d+]/g, '');
+  if (!cleaned || cleaned.replace(/\D/g, '').length < 6) return '';
+  return `tel:${cleaned}`;
+}
+
+export function buildWhatsAppHref(whatsapp: string | undefined, fallbackPhone?: string): string {
+  const raw = (whatsapp || '').trim();
+  if (/^https?:\/\/(wa\.me|api\.whatsapp\.com|chat\.whatsapp\.com)\//i.test(raw)) {
+    return raw;
+  }
+  const source = raw || (fallbackPhone || '').trim();
+  const digits = source.replace(/\D/g, '');
+  if (digits.length < 6) return '';
+  return `https://wa.me/${digits}`;
+}
+
+export function buildInstagramHref(instagram: string | undefined): string {
+  const raw = (instagram || '').trim();
+  if (!raw) return '';
+  if (/^https?:\/\/(www\.)?instagram\.com\//i.test(raw)) {
+    return raw;
+  }
+  const handle = raw.replace(/^@+/, '').replace(/[^a-zA-Z0-9._]/g, '');
+  if (!handle) return '';
+  return `https://instagram.com/${handle}`;
+}
+
 export const DAY_NAMES_ES = [
   'Domingo',
   'Lunes',

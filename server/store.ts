@@ -620,6 +620,7 @@ function createInitialState(): DatabaseState {
       address: 'Carrer de Sant Carles, 12, Ciutat Vella',
       city: '08003 Barcelona',
       phone: '+34 930 000 000',
+      whatsapp: '',
       email: 'hola@boxstudio.es',
       website: 'https://boxstudio.es',
       instagram: '@blackboxstudio',

@@ -65,6 +65,9 @@ export interface TranslationStrings {
     visitPrefix: string;
     openGoogleMaps: string;
     directions: string;
+    callBtn: string;
+    whatsappBtn: string;
+    instagramBtn: string;
     scheduleTitle: string;
     closed: string;
     neighborhood: string;
@@ -196,6 +199,9 @@ export const TRANSLATIONS: Record<SupportedLocale, TranslationStrings> = {
       visitPrefix: 'Visita',
       openGoogleMaps: 'Abrir en Google Maps',
       directions: 'Cómo llegar',
+      callBtn: 'Llamar',
+      whatsappBtn: 'WhatsApp',
+      instagramBtn: 'Instagram',
       scheduleTitle: 'Horario general',
       closed: 'Cerrado',
       neighborhood: 'La Barceloneta',
@@ -337,6 +343,9 @@ export const TRANSLATIONS: Record<SupportedLocale, TranslationStrings> = {
       visitPrefix: 'Visita',
       openGoogleMaps: 'Obrir a Google Maps',
       directions: 'Com arribar-hi',
+      callBtn: 'Trucar',
+      whatsappBtn: 'WhatsApp',
+      instagramBtn: 'Instagram',
       scheduleTitle: 'Horari general',
       closed: 'Tancat',
       neighborhood: 'La Barceloneta',
@@ -478,6 +487,9 @@ export const TRANSLATIONS: Record<SupportedLocale, TranslationStrings> = {
       visitPrefix: 'Visit',
       openGoogleMaps: 'Open in Google Maps',
       directions: 'Get directions',
+      callBtn: 'Call',
+      whatsappBtn: 'WhatsApp',
+      instagramBtn: 'Instagram',
       scheduleTitle: 'Opening hours',
       closed: 'Closed',
       neighborhood: 'La Barceloneta',
@@ -619,6 +631,9 @@ export const TRANSLATIONS: Record<SupportedLocale, TranslationStrings> = {
       visitPrefix: 'Visiter',
       openGoogleMaps: 'Ouvrir dans Google Maps',
       directions: 'Itinéraire',
+      callBtn: 'Appeler',
+      whatsappBtn: 'WhatsApp',
+      instagramBtn: 'Instagram',
       scheduleTitle: 'Horaires d’ouverture',
       closed: 'Fermé',
       neighborhood: 'La Barceloneta',
@@ -760,6 +775,9 @@ export const TRANSLATIONS: Record<SupportedLocale, TranslationStrings> = {
       visitPrefix: 'Visita',
       openGoogleMaps: 'Apri su Google Maps',
       directions: 'Indicazioni',
+      callBtn: 'Chiama',
+      whatsappBtn: 'WhatsApp',
+      instagramBtn: 'Instagram',
       scheduleTitle: 'Orari di apertura',
       closed: 'Chiuso',
       neighborhood: 'La Barceloneta',
@@ -901,6 +919,9 @@ export const TRANSLATIONS: Record<SupportedLocale, TranslationStrings> = {
       visitPrefix: 'Besuche',
       openGoogleMaps: 'In Google Maps öffnen',
       directions: 'Route planen',
+      callBtn: 'Anrufen',
+      whatsappBtn: 'WhatsApp',
+      instagramBtn: 'Instagram',
       scheduleTitle: 'Öffnungszeiten',
       closed: 'Geschlossen',
       neighborhood: 'La Barceloneta',
@@ -1042,6 +1063,9 @@ export const TRANSLATIONS: Record<SupportedLocale, TranslationStrings> = {
       visitPrefix: 'زر',
       openGoogleMaps: 'فتح في خرائط جوجل',
       directions: 'الحصول على الاتجاهات',
+      callBtn: 'اتصل',
+      whatsappBtn: 'واتساب',
+      instagramBtn: 'إنستغرام',
       scheduleTitle: 'ساعات العمل',
       closed: 'مغلق',
       neighborhood: 'لا برشلونيتا',

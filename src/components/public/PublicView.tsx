@@ -1,7 +1,26 @@
 import { useMemo, useState } from 'react';
-import { ArrowRight, Calendar, Clock, ExternalLink, MapPin, Menu, Phone, X } from 'lucide-react';
+import {
+  ArrowRight,
+  Calendar,
+  Clock,
+  ExternalLink,
+  Instagram,
+  MapPin,
+  Menu,
+  MessageCircle,
+  Phone,
+  X,
+} from 'lucide-react';
 import type { PublicCatalogResponse, Service } from '../../types.ts';
-import { DAY_ORDER, formatCurrency, formatDayShiftsSummary, getPrimaryServiceImage } from '../../lib/format.ts';
+import {
+  buildInstagramHref,
+  buildTelHref,
+  buildWhatsAppHref,
+  DAY_ORDER,
+  formatCurrency,
+  formatDayShiftsSummary,
+  getPrimaryServiceImage,
+} from '../../lib/format.ts';
 import {
   formatDurationLocalized,
   getLocaleMeta,
@@ -71,6 +90,9 @@ export function PublicView({
   }, [chairs]);
 
   const mapsHref = safeExternalUrl(studio.mapsUrl, DEFAULT_MAPS_URL);
+  const telHref = buildTelHref(studio.phone);
+  const whatsappHref = buildWhatsAppHref(studio.whatsapp, studio.phone);
+  const instagramHref = buildInstagramHref(studio.instagram);
 
   return (
     <div dir={isRtl ? 'rtl' : 'ltr'} className="min-h-screen bg-[#0E0E10] text-[#F4F3EF] flex flex-col">
@@ -420,9 +442,19 @@ export function PublicView({
                   </div>
                   <div className="flex items-center gap-3">
                     <Phone className="w-4 h-4 text-[#C8A97E] shrink-0" />
-                    <span className="font-mono tabular-nums" dir="ltr">
-                      {studio.phone}
-                    </span>
+                    {telHref ? (
+                      <a
+                        href={telHref}
+                        className="font-mono tabular-nums hover:text-[#C8A97E] transition-colors"
+                        dir="ltr"
+                      >
+                        {studio.phone}
+                      </a>
+                    ) : (
+                      <span className="font-mono tabular-nums" dir="ltr">
+                        {studio.phone}
+                      </span>
+                    )}
                   </div>
                   <div className="flex items-center gap-3">
                     <Clock className="w-4 h-4 text-[#C8A97E] shrink-0" />
@@ -430,7 +462,7 @@ export function PublicView({
                   </div>
                 </div>
 
-                <div className="mt-6">
+                <div className="mt-6 flex flex-wrap items-center gap-2.5">
                   <a
                     href={mapsHref}
                     target="_blank"
@@ -441,6 +473,37 @@ export function PublicView({
                     <span>{t.location.openGoogleMaps}</span>
                     <ExternalLink className="w-3.5 h-3.5" />
                   </a>
+                  {telHref && (
+                    <a
+                      href={telHref}
+                      className="inline-flex items-center gap-2 px-4 py-2.5 text-xs font-medium text-[#F4F3EF] border border-[#2F2F3A] bg-[#151519] hover:border-[#C8A97E]/70 hover:text-[#C8A97E] transition-colors whitespace-nowrap shrink-0"
+                    >
+                      <Phone className="w-3.5 h-3.5 text-[#C8A97E]" />
+                      <span>{t.location.callBtn}</span>
+                    </a>
+                  )}
+                  {whatsappHref && (
+                    <a
+                      href={whatsappHref}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-2 px-4 py-2.5 text-xs font-medium text-[#7DD3A2] border border-[#16A34A]/45 bg-[#16A34A]/10 hover:bg-[#16A34A]/20 transition-colors whitespace-nowrap shrink-0"
+                    >
+                      <MessageCircle className="w-3.5 h-3.5" />
+                      <span>{t.location.whatsappBtn}</span>
+                    </a>
+                  )}
+                  {instagramHref && (
+                    <a
+                      href={instagramHref}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-2 px-4 py-2.5 text-xs font-medium text-[#F4F3EF] border border-[#2F2F3A] bg-[#151519] hover:border-[#C8A97E]/70 hover:text-[#C8A97E] transition-colors whitespace-nowrap shrink-0"
+                    >
+                      <Instagram className="w-3.5 h-3.5 text-[#C8A97E]" />
+                      <span>{t.location.instagramBtn}</span>
+                    </a>
+                  )}
                 </div>
 
                 {studioCopy.cancellationPolicy && (
@@ -516,8 +579,41 @@ export function PublicView({
                 © {new Date().getFullYear()} {studio.name} · {studio.city}
               </span>
             </div>
-            <div className="flex items-center gap-5 text-xs text-[#9A98A3]">
-              <span dir="ltr">{studio.instagram}</span>
+            <div className="flex flex-wrap items-center justify-center gap-4 text-xs text-[#9A98A3]">
+              {telHref && (
+                <a
+                  href={telHref}
+                  className="inline-flex items-center gap-1.5 hover:text-[#C8A97E] transition-colors"
+                >
+                  <Phone className="w-3.5 h-3.5" />
+                  <span>{t.location.callBtn}</span>
+                </a>
+              )}
+              {whatsappHref && (
+                <a
+                  href={whatsappHref}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 text-[#7DD3A2] hover:text-[#9BE2BA] transition-colors"
+                >
+                  <MessageCircle className="w-3.5 h-3.5" />
+                  <span>{t.location.whatsappBtn}</span>
+                </a>
+              )}
+              {instagramHref ? (
+                <a
+                  href={instagramHref}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 hover:text-[#C8A97E] transition-colors"
+                  dir="ltr"
+                >
+                  <Instagram className="w-3.5 h-3.5" />
+                  <span>{studio.instagram || t.location.instagramBtn}</span>
+                </a>
+              ) : (
+                <span dir="ltr">{studio.instagram}</span>
+              )}
               <a
                 href={mapsHref}
                 target="_blank"
