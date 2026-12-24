@@ -78,13 +78,13 @@ function interpolateText(text: string, vars: Record<string, string>): string {
 export function resolvePublicBaseUrl(studio: StudioSettings): string {
   const envUrl = (process.env.APP_URL || '').trim().replace(/\/+$/, '');
   const siteUrl = (studio.website || '').trim().replace(/\/+$/, '');
-  if (/^https?:\/\//i.test(siteUrl) && !siteUrl.includes('blackboxstudio.es')) {
+  if (/^https?:\/\//i.test(siteUrl)) {
     return siteUrl;
   }
   if (/^https?:\/\//i.test(envUrl)) {
     return envUrl;
   }
-  return 'https://boxstudio.es';
+  return 'https://blackboxstudio.es';
 }
 
 function resolvePublicImageUrl(imageUrl: string): string {

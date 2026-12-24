@@ -253,7 +253,7 @@ export function ManageBookingView({
               onClick={onBackToSite}
               className="px-5 py-2.5 text-xs font-semibold text-[#0E0E10] bg-[#C8A97E] hover:bg-[#D6BC96] cursor-pointer"
             >
-              Ir a boxstudio.es
+              Ir a blackboxstudio.es
             </button>
           </div>
         ) : (

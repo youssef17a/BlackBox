@@ -420,7 +420,7 @@ export function BookingModal({
                           onClick={() => setSelectedSlot(slot)}
                           className={`py-2.5 px-2 border text-center transition-colors cursor-pointer ${
                             active
-                              ? 'bg-[#C8A97E] text-[#0E0E10] border-[#C8A97E] font-semibold'
+                              ? 'bg-[#2563EB] text-white border-[#3B82F6] font-semibold'
                               : 'bg-[#0E0E10] text-[#F4F3EF] border-[#272730] hover:border-[#C8A97E]/70'
                           }`}
                         >
@@ -663,7 +663,7 @@ export function BookingModal({
             <button
               type="button"
               onClick={onClose}
-              className="ms-auto px-6 py-2.5 text-sm font-semibold text-[#0E0E10] bg-[#C8A97E] hover:bg-[#D6BC96] transition-colors cursor-pointer"
+              className="ms-auto px-6 py-2.5 text-sm font-semibold text-white bg-[#2563EB] hover:bg-[#3B82F6] transition-colors cursor-pointer"
             >
               {t.backToStudio} {studio.name}
             </button>
@@ -688,7 +688,7 @@ export function BookingModal({
                   type="button"
                   disabled={!selectedSlot}
                   onClick={() => setStep('details')}
-                  className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold text-[#0E0E10] bg-[#C8A97E] hover:bg-[#D6BC96] disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold text-white bg-[#2563EB] hover:bg-[#3B82F6] disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
                 >
                   <Clock className="w-4 h-4" />
                   <span>
@@ -703,7 +703,7 @@ export function BookingModal({
                   type="submit"
                   form="booking-details-form"
                   disabled={submitting || !gdprAccepted}
-                  className="inline-flex items-center gap-2 px-6 py-2.5 text-sm font-semibold text-[#0E0E10] bg-[#C8A97E] hover:bg-[#D6BC96] disabled:opacity-45 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-2 px-6 py-2.5 text-sm font-semibold text-white bg-[#2563EB] hover:bg-[#3B82F6] disabled:opacity-45 disabled:cursor-not-allowed transition-colors cursor-pointer"
                 >
                   {submitting && <Loader2 className="w-4 h-4 animate-spin" />}
                   <span>{t.confirmBtn}</span>

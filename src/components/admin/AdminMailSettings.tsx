@@ -288,7 +288,7 @@ export function AdminMailSettings() {
                   disabled={!config.requireAuth}
                   value={config.username}
                   onChange={(e) => setConfig({ ...config, username: e.target.value })}
-                  placeholder="reservas@boxstudio.es"
+                  placeholder="reservas@blackboxstudio.es"
                   className="w-full bg-[#0E0E10] border border-[#2F2F3A] px-3 py-2 text-sm text-[#F4F3EF] disabled:opacity-40"
                 />
               </div>
@@ -330,7 +330,7 @@ export function AdminMailSettings() {
                   type="email"
                   value={config.fromEmail}
                   onChange={(e) => setConfig({ ...config, fromEmail: e.target.value })}
-                  placeholder="reservas@boxstudio.es"
+                  placeholder="reservas@blackboxstudio.es"
                   className="w-full bg-[#0E0E10] border border-[#2F2F3A] px-3 py-2 text-sm text-[#F4F3EF]"
                 />
               </div>
@@ -349,7 +349,7 @@ export function AdminMailSettings() {
                   type="email"
                   value={config.replyTo}
                   onChange={(e) => setConfig({ ...config, replyTo: e.target.value })}
-                  placeholder="hola@boxstudio.es"
+                  placeholder="hola@blackboxstudio.es"
                   className="w-full bg-[#0E0E10] border border-[#2F2F3A] px-3 py-2 text-sm text-[#F4F3EF]"
                 />
               </div>
@@ -362,7 +362,7 @@ export function AdminMailSettings() {
                   type="email"
                   value={config.adminNotifyEmail}
                   onChange={(e) => setConfig({ ...config, adminNotifyEmail: e.target.value })}
-                  placeholder="admin@boxstudio.es"
+                  placeholder="admin@blackboxstudio.es"
                   className="w-full bg-[#0E0E10] border border-[#2F2F3A] px-3 py-2 text-sm text-[#F4F3EF]"
                 />
               </div>
@@ -372,7 +372,7 @@ export function AdminMailSettings() {
                   type="email"
                   value={config.errorNotifyEmail}
                   onChange={(e) => setConfig({ ...config, errorNotifyEmail: e.target.value })}
-                  placeholder="sistemas@boxstudio.es"
+                  placeholder="sistemas@blackboxstudio.es"
                   className="w-full bg-[#0E0E10] border border-[#2F2F3A] px-3 py-2 text-sm text-[#F4F3EF]"
                 />
               </div>
