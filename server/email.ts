@@ -288,7 +288,7 @@ export async function sendTestSmtpEmail(params: {
 }
 
 export async function sendAppointmentNotifications(params: {
-  event: 'created' | 'updated' | 'cancelled' | 'barber_changed' | 'rescheduled';
+  event: 'created' | 'updated' | 'cancelled' | 'reconfirmed' | 'barber_changed' | 'rescheduled';
   appointment: Appointment;
   studio: StudioSettings;
   config: StoredSmtpConfig;
@@ -312,6 +312,7 @@ export async function sendAppointmentNotifications(params: {
   if (!config.host.trim() || !config.fromEmail.trim()) return 'SMTP incompleto (sin host o remitente)';
 
   if (event === 'created' && !config.notifyOnCreate) return 'Aviso de nueva cita desactivado';
+  if (event === 'reconfirmed' && !config.notifyOnCreate) return 'Aviso de confirmación desactivado';
   if (event === 'updated' && !config.notifyOnUpdate) return 'Aviso de modificación desactivado';
   if (event === 'cancelled' && !config.notifyOnCancel) return 'Aviso de cancelación desactivado';
   if (event === 'barber_changed' && !config.notifyOnBarberChange) return 'Aviso de cambio de peluquero desactivado';
@@ -327,7 +328,7 @@ export async function sendAppointmentNotifications(params: {
     : config.fromEmail;
 
   const clientTemplateKey: EmailTemplateKey =
-    event === 'created'
+    event === 'created' || event === 'reconfirmed'
       ? 'client_confirmed'
       : event === 'cancelled'
         ? 'appointment_cancelled'
@@ -338,6 +339,7 @@ export async function sendAppointmentNotifications(params: {
 
   const clientLabelMap: Record<typeof event, string> = {
     created: 'Reserva confirmada',
+    reconfirmed: 'Reserva confirmada',
     updated: 'Cita modificada',
     cancelled: 'Cita cancelada',
     barber_changed: 'Cambio de peluquero',
@@ -349,34 +351,46 @@ export async function sendAppointmentNotifications(params: {
     const sends: Promise<unknown>[] = [];
 
     const shouldSendClientEmail =
-      Boolean(appointment.clientEmail) && (Boolean(clientTemplate) || event === 'cancelled');
+      Boolean(appointment.clientEmail) &&
+      (Boolean(clientTemplate) || event === 'cancelled' || event === 'reconfirmed');
 
     if (shouldSendClientEmail) {
       const isStudioCancel = event === 'cancelled' && Boolean(cancelledByStudio);
+      const isReconfirmed = event === 'reconfirmed';
       const heading = isStudioCancel
         ? 'Tu cita ha sido cancelada por la peluquería'
-        : clientTemplate
-          ? interpolateText(clientTemplate.heading, vars)
-          : 'Tu cita ha sido cancelada';
+        : isReconfirmed
+          ? 'Tu cita ha sido confirmada de nuevo'
+          : clientTemplate
+            ? interpolateText(clientTemplate.heading, vars)
+            : 'Tu cita ha sido cancelada';
       const intro = isStudioCancel
         ? escapeHtml(
             `Hola ${vars.nombre}, lamentamos informarte de que el equipo de ${studio.name} ha tenido que cancelar tu cita ${appointment.code} para ${vars.servicio} prevista el ${vars.fecha} a las ${appointment.startTime}. Disculpa las molestias.`,
           )
-        : clientTemplate
-          ? escapeHtml(interpolateText(clientTemplate.bodyIntro, vars))
-          : escapeHtml(
-              `Hola ${vars.nombre}, confirmamos que tu cita ${appointment.code} para ${vars.servicio} ha sido cancelada y el horario ha quedado liberado.`,
-            );
+        : isReconfirmed
+          ? escapeHtml(
+              `Hola ${vars.nombre}, te confirmamos que tu cita ${appointment.code} para ${vars.servicio} con ${vars.peluquero} el ${vars.fecha} a las ${appointment.startTime} vuelve a estar confirmada en ${studio.name}. ¡Te esperamos!`,
+            )
+          : clientTemplate
+            ? escapeHtml(interpolateText(clientTemplate.bodyIntro, vars))
+            : escapeHtml(
+                `Hola ${vars.nombre}, confirmamos que tu cita ${appointment.code} para ${vars.servicio} ha sido cancelada y el horario ha quedado liberado.`,
+              );
       const subject = isStudioCancel
         ? `Cita cancelada por ${studio.name} — ${appointment.code}`
-        : clientTemplate
-          ? interpolateText(clientTemplate.subject, vars)
-          : `Cita cancelada ${appointment.code} — ${studio.name}`;
+        : isReconfirmed
+          ? `Tu cita vuelve a estar confirmada — ${appointment.code}`
+          : clientTemplate
+            ? interpolateText(clientTemplate.subject, vars)
+            : `Cita cancelada ${appointment.code} — ${studio.name}`;
       const footerNote = isStudioCancel
         ? `Puedes elegir un nuevo horario cuando te venga bien desde ${baseUrl}${studio.phone ? ` o llamarnos al ${studio.phone}` : ''}.`
-        : clientTemplate
-          ? interpolateText(clientTemplate.footerNote, vars)
-          : 'Cuando quieras volver a visitarnos, puedes reservar de nuevo desde nuestra página web.';
+        : isReconfirmed
+          ? `Si necesitas cambiar la hora o cancelar de nuevo, puedes hacerlo desde el botón de arriba${studio.phone ? ` o llamando al ${studio.phone}` : ''}.`
+          : clientTemplate
+            ? interpolateText(clientTemplate.footerNote, vars)
+            : 'Cuando quieras volver a visitarnos, puedes reservar de nuevo desde nuestra página web.';
 
       const clientCta =
         event === 'cancelled'

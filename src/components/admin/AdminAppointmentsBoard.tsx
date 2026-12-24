@@ -139,6 +139,9 @@ export function AdminAppointmentsBoard({
     setBusyId(appt.id);
     setFeedback(null);
     const isCancel = patch.status === 'cancelled';
+    const isReconfirm =
+      patch.status === 'confirmed' &&
+      (appt.status === 'cancelled' || appt.status === 'pending');
     try {
       const res = await apiFetch<{ appointment: Appointment; emailStatus?: string }>(
         `/api/admin/appointments/${appt.id}`,
@@ -157,7 +160,7 @@ export function AdminAppointmentsBoard({
             clientEmail: appt.clientEmail,
             status: patch.status ?? appt.status,
             notes: appt.notes,
-            sendEmail: isCancel ? true : sendEmailOnChange,
+            sendEmail: isCancel || isReconfirm ? true : sendEmailOnChange,
             ...(isCancel ? { cancellationReason: patch.cancellationReason || '' } : {}),
           }),
         },
@@ -166,7 +169,9 @@ export function AdminAppointmentsBoard({
         prev.map((item) => (item.id === appt.id ? res.appointment : item)),
       );
       const emailNote =
-        isCancel && res.emailStatus ? ` · Correo al cliente: ${res.emailStatus}` : '';
+        (isCancel || isReconfirm) && res.emailStatus
+          ? ` · Correo al cliente: ${res.emailStatus}`
+          : '';
       setFeedback({ type: 'ok', text: `${okMessage}${emailNote}` });
       if (isCancel) {
         setCancelTarget(null);

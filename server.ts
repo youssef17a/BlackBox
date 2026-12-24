@@ -2639,9 +2639,14 @@ async function startServer(): Promise<void> {
         appt.updatedAt = new Date().toISOString();
         appt.updatedByName = actor.actorName;
 
-        let event: 'updated' | 'cancelled' | 'barber_changed' | 'rescheduled' = 'updated';
+        let event: 'updated' | 'cancelled' | 'reconfirmed' | 'barber_changed' | 'rescheduled' = 'updated';
         if (input.status === 'cancelled' && prevStatus !== 'cancelled') {
           event = 'cancelled';
+        } else if (
+          input.status === 'confirmed' &&
+          (prevStatus === 'cancelled' || prevStatus === 'pending')
+        ) {
+          event = 'reconfirmed';
         } else if (prevBarberId !== barber.id) {
           event = 'barber_changed';
         } else if (prevDate !== appt.date || prevTime !== appt.startTime) {
@@ -2656,7 +2661,12 @@ async function startServer(): Promise<void> {
 
         appendAudit(state, {
           ...actor,
-          action: event === 'cancelled' ? 'APPOINTMENT_CANCELLED' : 'APPOINTMENT_UPDATED',
+          action:
+            event === 'cancelled'
+              ? 'APPOINTMENT_CANCELLED'
+              : event === 'reconfirmed'
+                ? 'APPOINTMENT_RECONFIRMED'
+                : 'APPOINTMENT_UPDATED',
           entityType: 'appointment',
           entityId: appt.id,
           summary: `Cita ${appt.code} modificada${changes.length ? ` (${changes.join(', ')})` : ''}${event === 'cancelled' && input.cancellationReason ? ` · Motivo: ${input.cancellationReason}` : ''}.`,
@@ -2677,7 +2687,8 @@ async function startServer(): Promise<void> {
       }
 
       const isStudioCancellation = txResult.event === 'cancelled';
-      const shouldSendEmail = input.sendEmail || isStudioCancellation;
+      const isReconfirmation = txResult.event === 'reconfirmed';
+      const shouldSendEmail = input.sendEmail || isStudioCancellation || isReconfirmation;
       let emailStatus = 'Envío omitido';
       if (shouldSendEmail) {
         emailStatus = await sendAppointmentNotifications({
