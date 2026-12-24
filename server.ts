@@ -2522,6 +2522,7 @@ async function startServer(): Promise<void> {
     status: z.enum(['confirmed', 'pending', 'completed', 'cancelled', 'no_show']),
     notes: z.string().trim().max(500).default(''),
     sendEmail: z.boolean().default(true),
+    cancellationReason: z.string().trim().max(300).optional().default(''),
   });
 
   app.put(
@@ -2658,7 +2659,7 @@ async function startServer(): Promise<void> {
           action: event === 'cancelled' ? 'APPOINTMENT_CANCELLED' : 'APPOINTMENT_UPDATED',
           entityType: 'appointment',
           entityId: appt.id,
-          summary: `Cita ${appt.code} modificada${changes.length ? ` (${changes.join(', ')})` : ''}.`,
+          summary: `Cita ${appt.code} modificada${changes.length ? ` (${changes.join(', ')})` : ''}${event === 'cancelled' && input.cancellationReason ? ` · Motivo: ${input.cancellationReason}` : ''}.`,
         });
 
         return {
@@ -2675,8 +2676,10 @@ async function startServer(): Promise<void> {
         return;
       }
 
+      const isStudioCancellation = txResult.event === 'cancelled';
+      const shouldSendEmail = input.sendEmail || isStudioCancellation;
       let emailStatus = 'Envío omitido';
-      if (input.sendEmail) {
+      if (shouldSendEmail) {
         emailStatus = await sendAppointmentNotifications({
           event: txResult.event,
           appointment: txResult.appointment,
@@ -2684,6 +2687,12 @@ async function startServer(): Promise<void> {
           config: txResult.smtp,
           plainPassword: decryptSecret(txResult.smtp.passwordEncrypted),
           templates: txResult.emailTemplates,
+          cancellationReason: isStudioCancellation ? input.cancellationReason : undefined,
+          cancelledByStudio: isStudioCancellation,
+        });
+        await mutateDb((state) => {
+          const stored = state.appointments.find((a) => a.id === txResult.appointment.id);
+          if (stored) stored.emailStatus = emailStatus;
         });
       }
 

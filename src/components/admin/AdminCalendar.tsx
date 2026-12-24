@@ -814,12 +814,15 @@ function EditAppointmentModal({
   const [status, setStatus] = useState<AppointmentStatus>(appointment.status);
   const [notes, setNotes] = useState(appointment.notes);
   const [sendEmail, setSendEmail] = useState(true);
+  const [confirmCancel, setConfirmCancel] = useState(false);
+  const [cancelReason, setCancelReason] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
 
-  async function saveWithStatus(nextStatus: AppointmentStatus) {
+  async function saveWithStatus(nextStatus: AppointmentStatus, reason = '') {
     setSaving(true);
     setError('');
+    const isCancel = nextStatus === 'cancelled' && appointment.status !== 'cancelled';
     try {
       await apiFetch(`/api/admin/appointments/${appointment.id}`, {
         method: 'PUT',
@@ -835,7 +838,8 @@ function EditAppointmentModal({
           clientEmail: email,
           status: nextStatus,
           notes,
-          sendEmail,
+          sendEmail: isCancel ? true : sendEmail,
+          ...(isCancel ? { cancellationReason: reason } : {}),
         }),
       });
       onSaved();
@@ -899,12 +903,51 @@ function EditAppointmentModal({
             <button
               type="button"
               disabled={saving}
-              onClick={() => saveWithStatus('cancelled')}
+              onClick={() => {
+                setConfirmCancel((v) => !v);
+                setCancelReason('');
+              }}
               className="px-3 py-1.5 text-xs font-medium border border-[#DC2626]/50 bg-[#DC2626]/15 text-[#F09A9A] hover:bg-[#DC2626]/25 cursor-pointer"
             >
               Cancelar reserva
             </button>
           </div>
+
+          {confirmCancel && (
+            <div className="p-4 border border-[#DC2626]/45 bg-[#DC2626]/10 space-y-3">
+              <p className="text-xs text-[#F4F3EF] leading-relaxed">
+                Se cancelará la cita <strong>{appointment.code}</strong> y se enviará un correo
+                automático de cancelación a <strong className="text-[#C8A97E]">{email}</strong>.
+              </p>
+              <textarea
+                rows={2}
+                maxLength={300}
+                value={cancelReason}
+                onChange={(e) => setCancelReason(e.target.value)}
+                placeholder="Motivo para el cliente (opcional; aparecerá en el correo)"
+                className="w-full bg-[#0E0E10] border border-[#2F2F3A] px-3 py-2 text-xs text-[#F4F3EF]"
+              />
+              <div className="flex items-center justify-end gap-2">
+                <button
+                  type="button"
+                  disabled={saving}
+                  onClick={() => setConfirmCancel(false)}
+                  className="px-3 py-1.5 text-xs text-[#A9A7B2] hover:text-[#F4F3EF] cursor-pointer"
+                >
+                  Volver
+                </button>
+                <button
+                  type="button"
+                  disabled={saving}
+                  onClick={() => saveWithStatus('cancelled', cancelReason.trim())}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-white bg-[#DC2626] hover:bg-[#EF4444] disabled:opacity-50 cursor-pointer"
+                >
+                  {saving && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                  <span>Confirmar cancelación y avisar</span>
+                </button>
+              </div>
+            </div>
+          )}
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>

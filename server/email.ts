@@ -294,8 +294,19 @@ export async function sendAppointmentNotifications(params: {
   config: StoredSmtpConfig;
   plainPassword: string;
   templates: EmailTemplate[];
+  cancellationReason?: string;
+  cancelledByStudio?: boolean;
 }): Promise<string> {
-  const { event, appointment, studio, config, plainPassword, templates } = params;
+  const {
+    event,
+    appointment,
+    studio,
+    config,
+    plainPassword,
+    templates,
+    cancellationReason,
+    cancelledByStudio,
+  } = params;
 
   if (!config.enabled) return 'Notificaciones SMTP desactivadas';
   if (!config.host.trim() || !config.fromEmail.trim()) return 'SMTP incompleto (sin host o remitente)';
@@ -310,6 +321,7 @@ export async function sendAppointmentNotifications(params: {
   const manageUrl = appointment.manageToken ? `${baseUrl}/#cita/${appointment.manageToken}` : '';
   const vars = buildAppointmentTemplateVars(appointment, studio, manageUrl);
   const priceText = vars.precio;
+  const trimmedReason = (cancellationReason || '').trim();
   const fromAddress = config.fromName
     ? `"${config.fromName.replace(/"/g, '')}" <${config.fromEmail}>`
     : config.fromEmail;
@@ -336,10 +348,36 @@ export async function sendAppointmentNotifications(params: {
     const transporter = buildTransporter(config, plainPassword);
     const sends: Promise<unknown>[] = [];
 
-    if (appointment.clientEmail && clientTemplate) {
-      const heading = interpolateText(clientTemplate.heading, vars);
-      const intro = escapeHtml(interpolateText(clientTemplate.bodyIntro, vars));
-      const subject = interpolateText(clientTemplate.subject, vars);
+    const shouldSendClientEmail =
+      Boolean(appointment.clientEmail) && (Boolean(clientTemplate) || event === 'cancelled');
+
+    if (shouldSendClientEmail) {
+      const isStudioCancel = event === 'cancelled' && Boolean(cancelledByStudio);
+      const heading = isStudioCancel
+        ? 'Tu cita ha sido cancelada por la peluquería'
+        : clientTemplate
+          ? interpolateText(clientTemplate.heading, vars)
+          : 'Tu cita ha sido cancelada';
+      const intro = isStudioCancel
+        ? escapeHtml(
+            `Hola ${vars.nombre}, lamentamos informarte de que el equipo de ${studio.name} ha tenido que cancelar tu cita ${appointment.code} para ${vars.servicio} prevista el ${vars.fecha} a las ${appointment.startTime}. Disculpa las molestias.`,
+          )
+        : clientTemplate
+          ? escapeHtml(interpolateText(clientTemplate.bodyIntro, vars))
+          : escapeHtml(
+              `Hola ${vars.nombre}, confirmamos que tu cita ${appointment.code} para ${vars.servicio} ha sido cancelada y el horario ha quedado liberado.`,
+            );
+      const subject = isStudioCancel
+        ? `Cita cancelada por ${studio.name} — ${appointment.code}`
+        : clientTemplate
+          ? interpolateText(clientTemplate.subject, vars)
+          : `Cita cancelada ${appointment.code} — ${studio.name}`;
+      const footerNote = isStudioCancel
+        ? `Puedes elegir un nuevo horario cuando te venga bien desde ${baseUrl}${studio.phone ? ` o llamarnos al ${studio.phone}` : ''}.`
+        : clientTemplate
+          ? interpolateText(clientTemplate.footerNote, vars)
+          : 'Cuando quieras volver a visitarnos, puedes reservar de nuevo desde nuestra página web.';
+
       const clientCta =
         event === 'cancelled'
           ? {
@@ -353,26 +391,32 @@ export async function sendAppointmentNotifications(params: {
                 caption: 'Si el botón no funciona, copia o abre este enlace seguro:',
               }
             : undefined;
+
+      const rows = [
+        { label: 'Cliente', value: vars.cliente },
+        { label: 'Servicio', value: vars.servicio },
+        { label: 'Peluquero', value: vars.peluquero },
+        { label: 'Fecha', value: vars.fecha },
+        { label: 'Hora', value: `${appointment.startTime} – ${appointment.endTime}` },
+        { label: 'Duración', value: vars.duracion },
+        { label: 'Precio', value: priceText },
+        ...(event === 'cancelled' && trimmedReason
+          ? [{ label: 'Motivo', value: trimmedReason }]
+          : []),
+        { label: 'Identificador', value: appointment.code },
+      ];
+
       const clientHtml = renderBlackBoxEmailShell({
         studio,
-        eyebrow: clientLabelMap[event],
+        eyebrow: isStudioCancel ? 'Cancelación por la peluquería' : clientLabelMap[event],
         accentLabel: `Referencia ${appointment.code}`,
         heading,
         introHtml: intro,
         imageUrl: appointment.serviceSnapshot.imageUrl,
         imageAlt: appointment.serviceSnapshot.name,
-        rows: [
-          { label: 'Cliente', value: vars.cliente },
-          { label: 'Servicio', value: vars.servicio },
-          { label: 'Peluquero', value: vars.peluquero },
-          { label: 'Fecha', value: vars.fecha },
-          { label: 'Hora', value: `${appointment.startTime} – ${appointment.endTime}` },
-          { label: 'Duración', value: vars.duracion },
-          { label: 'Precio', value: priceText },
-          { label: 'Identificador', value: appointment.code },
-        ],
+        rows,
         cta: clientCta,
-        footerNote: interpolateText(clientTemplate.footerNote, vars),
+        footerNote,
       });
 
       sends.push(
