@@ -139,6 +139,7 @@ export function AdminAppointmentsBoard({
     setBusyId(appt.id);
     setFeedback(null);
     const isCancel = patch.status === 'cancelled';
+    const isCompleted = patch.status === 'completed' && appt.status !== 'completed';
     const isReconfirm =
       patch.status === 'confirmed' &&
       (appt.status === 'cancelled' || appt.status === 'pending');
@@ -160,7 +161,7 @@ export function AdminAppointmentsBoard({
             clientEmail: appt.clientEmail,
             status: patch.status ?? appt.status,
             notes: appt.notes,
-            sendEmail: isCancel || isReconfirm ? true : sendEmailOnChange,
+            sendEmail: isCancel || isReconfirm || isCompleted ? true : sendEmailOnChange,
             ...(isCancel ? { cancellationReason: patch.cancellationReason || '' } : {}),
           }),
         },
@@ -169,7 +170,7 @@ export function AdminAppointmentsBoard({
         prev.map((item) => (item.id === appt.id ? res.appointment : item)),
       );
       const emailNote =
-        (isCancel || isReconfirm) && res.emailStatus
+        (isCancel || isReconfirm || isCompleted) && res.emailStatus
           ? ` · Correo al cliente: ${res.emailStatus}`
           : '';
       setFeedback({ type: 'ok', text: `${okMessage}${emailNote}` });

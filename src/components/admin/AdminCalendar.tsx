@@ -823,6 +823,7 @@ function EditAppointmentModal({
     setSaving(true);
     setError('');
     const isCancel = nextStatus === 'cancelled' && appointment.status !== 'cancelled';
+    const isCompleted = nextStatus === 'completed' && appointment.status !== 'completed';
     const isReconfirm =
       nextStatus === 'confirmed' &&
       (appointment.status === 'cancelled' || appointment.status === 'pending');
@@ -841,7 +842,7 @@ function EditAppointmentModal({
           clientEmail: email,
           status: nextStatus,
           notes,
-          sendEmail: isCancel || isReconfirm ? true : sendEmail,
+          sendEmail: isCancel || isReconfirm || isCompleted ? true : sendEmail,
           ...(isCancel ? { cancellationReason: reason } : {}),
         }),
       });

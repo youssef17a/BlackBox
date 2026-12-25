@@ -288,7 +288,7 @@ export async function sendTestSmtpEmail(params: {
 }
 
 export async function sendAppointmentNotifications(params: {
-  event: 'created' | 'updated' | 'cancelled' | 'reconfirmed' | 'barber_changed' | 'rescheduled';
+  event: 'created' | 'updated' | 'cancelled' | 'reconfirmed' | 'completed' | 'barber_changed' | 'rescheduled';
   appointment: Appointment;
   studio: StudioSettings;
   config: StoredSmtpConfig;
@@ -340,6 +340,7 @@ export async function sendAppointmentNotifications(params: {
   const clientLabelMap: Record<typeof event, string> = {
     created: 'Reserva confirmada',
     reconfirmed: 'Reserva confirmada',
+    completed: 'Gracias por tu visita',
     updated: 'Cita modificada',
     cancelled: 'Cita cancelada',
     barber_changed: 'Cambio de peluquero',
@@ -352,18 +353,29 @@ export async function sendAppointmentNotifications(params: {
 
     const shouldSendClientEmail =
       Boolean(appointment.clientEmail) &&
-      (Boolean(clientTemplate) || event === 'cancelled' || event === 'reconfirmed');
+      (Boolean(clientTemplate) ||
+        event === 'cancelled' ||
+        event === 'reconfirmed' ||
+        event === 'completed');
 
     if (shouldSendClientEmail) {
       const isStudioCancel = event === 'cancelled' && Boolean(cancelledByStudio);
       const isReconfirmed = event === 'reconfirmed';
+      const isCompleted = event === 'completed';
+      const rawMapsUrl = (studio.mapsUrl || '').trim();
+      const mapsReviewUrl = /^https?:\/\//i.test(rawMapsUrl)
+        ? rawMapsUrl
+        : 'https://maps.app.goo.gl/ojsTi8Khqo4fHnWv9';
+
       const heading = isStudioCancel
         ? 'Tu cita ha sido cancelada por la peluquería'
         : isReconfirmed
           ? 'Tu cita ha sido confirmada de nuevo'
-          : clientTemplate
-            ? interpolateText(clientTemplate.heading, vars)
-            : 'Tu cita ha sido cancelada';
+          : isCompleted
+            ? `¡Gracias por visitarnos, ${vars.nombre}!`
+            : clientTemplate
+              ? interpolateText(clientTemplate.heading, vars)
+              : 'Tu cita ha sido cancelada';
       const intro = isStudioCancel
         ? escapeHtml(
             `Hola ${vars.nombre}, lamentamos informarte de que el equipo de ${studio.name} ha tenido que cancelar tu cita ${appointment.code} para ${vars.servicio} prevista el ${vars.fecha} a las ${appointment.startTime}. Disculpa las molestias.`,
@@ -372,28 +384,41 @@ export async function sendAppointmentNotifications(params: {
           ? escapeHtml(
               `Hola ${vars.nombre}, te confirmamos que tu cita ${appointment.code} para ${vars.servicio} con ${vars.peluquero} el ${vars.fecha} a las ${appointment.startTime} vuelve a estar confirmada en ${studio.name}. ¡Te esperamos!`,
             )
-          : clientTemplate
-            ? escapeHtml(interpolateText(clientTemplate.bodyIntro, vars))
-            : escapeHtml(
-                `Hola ${vars.nombre}, confirmamos que tu cita ${appointment.code} para ${vars.servicio} ha sido cancelada y el horario ha quedado liberado.`,
-              );
+          : isCompleted
+            ? escapeHtml(
+                `Hola ${vars.nombre}, esperamos que hayas salido encantado con tu ${vars.servicio.toLowerCase()} con ${vars.peluquero}. Si te ha gustado el resultado y el trato, te agradeceríamos muchísimo que nos dejaras una reseña positiva en Google Maps — solo te llevará unos segundos y nos ayuda enormemente a seguir creciendo.`,
+              )
+            : clientTemplate
+              ? escapeHtml(interpolateText(clientTemplate.bodyIntro, vars))
+              : escapeHtml(
+                  `Hola ${vars.nombre}, confirmamos que tu cita ${appointment.code} para ${vars.servicio} ha sido cancelada y el horario ha quedado liberado.`,
+                );
       const subject = isStudioCancel
         ? `Cita cancelada por ${studio.name} — ${appointment.code}`
         : isReconfirmed
           ? `Tu cita vuelve a estar confirmada — ${appointment.code}`
-          : clientTemplate
-            ? interpolateText(clientTemplate.subject, vars)
-            : `Cita cancelada ${appointment.code} — ${studio.name}`;
+          : isCompleted
+            ? `¡Gracias por venir a ${studio.name}! ¿Nos dejas tu reseña?`
+            : clientTemplate
+              ? interpolateText(clientTemplate.subject, vars)
+              : `Cita cancelada ${appointment.code} — ${studio.name}`;
       const footerNote = isStudioCancel
         ? `Puedes elegir un nuevo horario cuando te venga bien desde ${baseUrl}${studio.phone ? ` o llamarnos al ${studio.phone}` : ''}.`
         : isReconfirmed
           ? `Si necesitas cambiar la hora o cancelar de nuevo, puedes hacerlo desde el botón de arriba${studio.phone ? ` o llamando al ${studio.phone}` : ''}.`
-          : clientTemplate
-            ? interpolateText(clientTemplate.footerNote, vars)
-            : 'Cuando quieras volver a visitarnos, puedes reservar de nuevo desde nuestra página web.';
+          : isCompleted
+            ? `Muchas gracias por tu confianza. Cuando quieras volver a reservar, te esperamos en ${baseUrl}.`
+            : clientTemplate
+              ? interpolateText(clientTemplate.footerNote, vars)
+              : 'Cuando quieras volver a visitarnos, puedes reservar de nuevo desde nuestra página web.';
 
-      const clientCta =
-        event === 'cancelled'
+      const clientCta = isCompleted
+        ? {
+            label: 'Dejar reseña en Google Maps',
+            url: mapsReviewUrl,
+            caption: 'Tu opinión nos ayuda mucho. Si el botón no abre, usa este enlace:',
+          }
+        : event === 'cancelled'
           ? {
               label: 'Reservar una nueva cita',
               url: `${baseUrl}/`,
@@ -422,8 +447,10 @@ export async function sendAppointmentNotifications(params: {
 
       const clientHtml = renderBlackBoxEmailShell({
         studio,
-        eyebrow: isStudioCancel ? 'Cancelación por la peluquería' : clientLabelMap[event],
-        accentLabel: `Referencia ${appointment.code}`,
+        eyebrow: isStudioCancel
+          ? 'Cancelación por la peluquería'
+          : clientLabelMap[event],
+        accentLabel: isCompleted ? 'Tu opinión nos importa' : `Referencia ${appointment.code}`,
         heading,
         introHtml: intro,
         imageUrl: appointment.serviceSnapshot.imageUrl,
@@ -444,7 +471,11 @@ export async function sendAppointmentNotifications(params: {
       );
     }
 
-    if (config.adminNotifyEmail?.trim() && (event === 'created' ? adminTemplate : true)) {
+    if (
+      event !== 'completed' &&
+      config.adminNotifyEmail?.trim() &&
+      (event === 'created' ? adminTemplate : true)
+    ) {
       const adminSubject =
         event === 'created' && adminTemplate
           ? interpolateText(adminTemplate.subject, vars)

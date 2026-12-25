@@ -35,6 +35,7 @@ import { ImageWithFallback } from '../ui/ImageWithFallback.tsx';
 import { BrandLogo } from '../ui/BrandLogo.tsx';
 import { LanguageSwitcher } from '../ui/LanguageSwitcher.tsx';
 import { PWAInstallButton } from '../ui/PWAInstallButton.tsx';
+import { ReviewsSection } from './ReviewsSection.tsx';
 
 const DEFAULT_MAPS_URL = 'https://maps.app.goo.gl/ojsTi8Khqo4fHnWv9';
 const OSM_EMBED_URL =
@@ -591,6 +592,9 @@ export function PublicView({
             </div>
           </div>
         </section>
+
+        {/* Top-Rated Studio Highlight */}
+        <ReviewsSection studio={studio} locale={locale} />
       </main>
 
       <footer className="border-t border-[#272730] bg-[#0B0B0D]">
@@ -644,6 +648,24 @@ export function PublicView({
                 className="hover:text-[#F4F3EF] transition-colors"
               >
                 {t.footer.locationLink}
+              </a>
+              <a
+                href="#resenas"
+                className="hover:text-[#C8A97E] transition-colors"
+              >
+                {locale === 'en'
+                  ? 'Reviews'
+                  : locale === 'ca'
+                    ? 'Ressenyes'
+                    : locale === 'fr'
+                      ? 'Avis'
+                      : locale === 'it'
+                        ? 'Recensioni'
+                        : locale === 'de'
+                          ? 'Bewertungen'
+                          : locale === 'ar'
+                            ? 'التقييمات'
+                            : 'Reseñas'}
               </a>
               <PWAInstallButton locale={locale} variant="subtle" />
             </div>

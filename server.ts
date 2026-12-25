@@ -14,6 +14,7 @@ import type {
   Chair,
   Client,
   Holiday,
+  Review,
   ScheduleDay,
   Service,
   ServiceImage,
@@ -81,6 +82,40 @@ const timeShiftSchema = z.object({
   start: z.string().regex(/^\d{2}:\d{2}$/),
   end: z.string().regex(/^\d{2}:\d{2}$/),
 });
+
+const publicReviewSchema = z.object({
+  authorName: z.string().trim().min(2, 'Introduce tu nombre.').max(80),
+  rating: z.number().int().min(1).max(5),
+  comment: z.string().trim().min(5, 'Escribe al menos 5 caracteres.').max(800),
+});
+
+const adminReviewCreateSchema = z.object({
+  authorName: z.string().trim().min(2).max(80),
+  rating: z.number().int().min(1).max(5),
+  comment: z.string().trim().min(5).max(800),
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  source: z.enum(['google', 'web']).default('google'),
+  status: z.enum(['published', 'pending', 'hidden']).default('published'),
+});
+
+const adminReviewUpdateSchema = z.object({
+  authorName: z.string().trim().min(2).max(80).optional(),
+  rating: z.number().int().min(1).max(5).optional(),
+  comment: z.string().trim().min(5).max(800).optional(),
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  source: z.enum(['google', 'web']).optional(),
+  status: z.enum(['published', 'pending', 'hidden']).optional(),
+});
+
+const reviewCooldownByIp = new Map<string, number>();
+
+function sortReviewsNewestFirst(reviews: Review[]): Review[] {
+  return [...reviews].sort((a, b) => {
+    const byDate = b.date.localeCompare(a.date);
+    if (byDate !== 0) return byDate;
+    return b.createdAt.localeCompare(a.createdAt);
+  });
+}
 
 const scheduleDaySchema = z.object({
   dayOfWeek: z.number().int().min(0).max(6),
@@ -206,8 +241,78 @@ async function startServer(): Promise<void> {
           .filter((c) => c.active)
           .sort((a, b) => a.sortOrder - b.sortOrder),
         holidays: state.holidays,
+        reviews: sortReviewsNewestFirst(
+          (state.reviews || []).filter((r) => r.status === 'published'),
+        ),
       }));
       res.json(data);
+    }),
+  );
+
+  app.get(
+    '/api/public/reviews',
+    asyncHandler(async (_req, res) => {
+      const reviews = await readDb((state) =>
+        sortReviewsNewestFirst((state.reviews || []).filter((r) => r.status === 'published')),
+      );
+      res.json({ reviews });
+    }),
+  );
+
+  app.post(
+    '/api/public/reviews',
+    asyncHandler(async (req, res) => {
+      const clientIp = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || 'local')
+        .split(',')[0]
+        .trim();
+      const nowMs = Date.now();
+      const lastSubmitMs = reviewCooldownByIp.get(clientIp) || 0;
+      if (nowMs - lastSubmitMs < 30_000) {
+        res.status(429).json({
+          error: 'Espera unos segundos antes de enviar otra reseña.',
+        });
+        return;
+      }
+
+      const parsed = publicReviewSchema.safeParse(req.body);
+      if (!parsed.success) {
+        const firstMsg = parsed.error.issues[0]?.message || 'Revisa los datos de la reseña.';
+        res.status(400).json({ error: firstMsg });
+        return;
+      }
+
+      const nowIso = new Date().toISOString();
+      const review: Review = {
+        id: `rev-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`,
+        authorName: parsed.data.authorName,
+        rating: parsed.data.rating,
+        comment: parsed.data.comment,
+        date: formatLocalDate(new Date()),
+        source: 'web',
+        status: 'pending',
+        createdAt: nowIso,
+        updatedAt: nowIso,
+      };
+
+      await mutateDb((state) => {
+        if (!Array.isArray(state.reviews)) state.reviews = [];
+        state.reviews.unshift(review);
+        appendAudit(state, {
+          actorName: review.authorName,
+          actorEmail: 'public-web',
+          actorRole: 'client',
+          action: 'REVIEW_SUBMITTED',
+          entityType: 'review',
+          entityId: review.id,
+          summary: `Nueva reseña pendiente de moderación (${review.rating}★) de ${review.authorName}.`,
+        });
+      });
+
+      reviewCooldownByIp.set(clientIp, nowMs);
+      res.status(201).json({
+        review,
+        message: 'Reseña enviada. Se publicará tras la revisión del equipo.',
+      });
     }),
   );
 
@@ -2639,9 +2744,11 @@ async function startServer(): Promise<void> {
         appt.updatedAt = new Date().toISOString();
         appt.updatedByName = actor.actorName;
 
-        let event: 'updated' | 'cancelled' | 'reconfirmed' | 'barber_changed' | 'rescheduled' = 'updated';
+        let event: 'updated' | 'cancelled' | 'reconfirmed' | 'completed' | 'barber_changed' | 'rescheduled' = 'updated';
         if (input.status === 'cancelled' && prevStatus !== 'cancelled') {
           event = 'cancelled';
+        } else if (input.status === 'completed' && prevStatus !== 'completed') {
+          event = 'completed';
         } else if (
           input.status === 'confirmed' &&
           (prevStatus === 'cancelled' || prevStatus === 'pending')
@@ -2664,9 +2771,11 @@ async function startServer(): Promise<void> {
           action:
             event === 'cancelled'
               ? 'APPOINTMENT_CANCELLED'
-              : event === 'reconfirmed'
-                ? 'APPOINTMENT_RECONFIRMED'
-                : 'APPOINTMENT_UPDATED',
+              : event === 'completed'
+                ? 'APPOINTMENT_COMPLETED'
+                : event === 'reconfirmed'
+                  ? 'APPOINTMENT_RECONFIRMED'
+                  : 'APPOINTMENT_UPDATED',
           entityType: 'appointment',
           entityId: appt.id,
           summary: `Cita ${appt.code} modificada${changes.length ? ` (${changes.join(', ')})` : ''}${event === 'cancelled' && input.cancellationReason ? ` · Motivo: ${input.cancellationReason}` : ''}.`,
@@ -2688,7 +2797,9 @@ async function startServer(): Promise<void> {
 
       const isStudioCancellation = txResult.event === 'cancelled';
       const isReconfirmation = txResult.event === 'reconfirmed';
-      const shouldSendEmail = input.sendEmail || isStudioCancellation || isReconfirmation;
+      const isCompleted = txResult.event === 'completed';
+      const shouldSendEmail =
+        input.sendEmail || isStudioCancellation || isReconfirmation || isCompleted;
       let emailStatus = 'Envío omitido';
       if (shouldSendEmail) {
         emailStatus = await sendAppointmentNotifications({
@@ -2977,6 +3088,123 @@ async function startServer(): Promise<void> {
         return;
       }
       res.json({ template });
+    }),
+  );
+
+  // =========================================================================
+  // PROTECTED ADMIN: REVIEWS MODERATION & MANAGEMENT
+  // =========================================================================
+  app.get(
+    '/api/admin/reviews',
+    requireAuth,
+    requireRole(['super_admin', 'manager']),
+    asyncHandler(async (_req, res) => {
+      const reviews = await readDb((state) => sortReviewsNewestFirst(state.reviews || []));
+      res.json({ reviews });
+    }),
+  );
+
+  app.post(
+    '/api/admin/reviews',
+    requireAuth,
+    requireRole(['super_admin', 'manager']),
+    asyncHandler(async (req: AuthenticatedRequest, res) => {
+      const parsed = adminReviewCreateSchema.safeParse(req.body);
+      if (!parsed.success) {
+        res.status(400).json({ error: 'Datos de reseña no válidos.' });
+        return;
+      }
+      const nowIso = new Date().toISOString();
+      const review: Review = {
+        id: `rev-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`,
+        authorName: parsed.data.authorName,
+        rating: parsed.data.rating,
+        comment: parsed.data.comment,
+        date: parsed.data.date || formatLocalDate(new Date()),
+        source: parsed.data.source,
+        status: parsed.data.status,
+        createdAt: nowIso,
+        updatedAt: nowIso,
+      };
+      await mutateDb((state) => {
+        if (!Array.isArray(state.reviews)) state.reviews = [];
+        state.reviews.unshift(review);
+        appendAudit(state, {
+          ...getActor(req),
+          action: 'REVIEW_CREATED',
+          entityType: 'review',
+          entityId: review.id,
+          summary: `Reseña añadida (${review.rating}★, ${review.source}) de ${review.authorName}.`,
+        });
+      });
+      res.status(201).json({ review });
+    }),
+  );
+
+  app.put(
+    '/api/admin/reviews/:id',
+    requireAuth,
+    requireRole(['super_admin', 'manager']),
+    asyncHandler(async (req: AuthenticatedRequest, res) => {
+      const parsed = adminReviewUpdateSchema.safeParse(req.body);
+      if (!parsed.success) {
+        res.status(400).json({ error: 'Datos de actualización no válidos.' });
+        return;
+      }
+      const id = req.params.id;
+      const updated = await mutateDb((state) => {
+        if (!Array.isArray(state.reviews)) state.reviews = [];
+        const existing = state.reviews.find((r) => r.id === id);
+        if (!existing) return null;
+        if (parsed.data.authorName !== undefined) existing.authorName = parsed.data.authorName;
+        if (parsed.data.rating !== undefined) existing.rating = parsed.data.rating;
+        if (parsed.data.comment !== undefined) existing.comment = parsed.data.comment;
+        if (parsed.data.date !== undefined) existing.date = parsed.data.date;
+        if (parsed.data.source !== undefined) existing.source = parsed.data.source;
+        if (parsed.data.status !== undefined) existing.status = parsed.data.status;
+        existing.updatedAt = new Date().toISOString();
+        appendAudit(state, {
+          ...getActor(req),
+          action: 'REVIEW_UPDATED',
+          entityType: 'review',
+          entityId: existing.id,
+          summary: `Reseña actualizada (${existing.status}) de ${existing.authorName}.`,
+        });
+        return existing;
+      });
+      if (!updated) {
+        res.status(404).json({ error: 'Reseña no encontrada.' });
+        return;
+      }
+      res.json({ review: updated });
+    }),
+  );
+
+  app.delete(
+    '/api/admin/reviews/:id',
+    requireAuth,
+    requireRole(['super_admin', 'manager']),
+    asyncHandler(async (req: AuthenticatedRequest, res) => {
+      const id = req.params.id;
+      const removed = await mutateDb((state) => {
+        if (!Array.isArray(state.reviews)) state.reviews = [];
+        const idx = state.reviews.findIndex((r) => r.id === id);
+        if (idx === -1) return null;
+        const [deleted] = state.reviews.splice(idx, 1);
+        appendAudit(state, {
+          ...getActor(req),
+          action: 'REVIEW_DELETED',
+          entityType: 'review',
+          entityId: deleted.id,
+          summary: `Reseña eliminada de ${deleted.authorName}.`,
+        });
+        return deleted;
+      });
+      if (!removed) {
+        res.status(404).json({ error: 'Reseña no encontrada.' });
+        return;
+      }
+      res.json({ ok: true });
     }),
   );
 

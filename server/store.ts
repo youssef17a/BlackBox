@@ -12,6 +12,7 @@ import type {
   Client,
   EmailTemplate,
   Holiday,
+  Review,
   ScheduleDay,
   Service,
   SmtpConfigPublic,
@@ -47,6 +48,7 @@ export interface DatabaseState {
   adminUsers: StoredAdminUser[];
   clients: Client[];
   appointments: Appointment[];
+  reviews: Review[];
   smtp: StoredSmtpConfig;
   emailTemplates: EmailTemplate[];
   auditLog: AuditLogEntry[];
@@ -644,6 +646,7 @@ function createInitialState(): DatabaseState {
     adminUsers: [],
     clients,
     appointments,
+    reviews: [],
     smtp: {
       enabled: false,
       host: 'smtp.gmail.com',
@@ -680,7 +683,11 @@ function loadStateSync(): DatabaseState {
   if (cachedState) return cachedState;
   if (fs.existsSync(DB_FILE)) {
     const raw = fs.readFileSync(DB_FILE, 'utf8');
-    cachedState = JSON.parse(raw) as DatabaseState;
+    const parsed = JSON.parse(raw) as DatabaseState;
+    if (!Array.isArray(parsed.reviews)) {
+      parsed.reviews = [];
+    }
+    cachedState = parsed;
     return cachedState;
   }
   const initial = createInitialState();

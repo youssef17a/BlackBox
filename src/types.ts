@@ -7,6 +7,10 @@ export type AppointmentStatus =
 
 export type AdminRole = 'super_admin' | 'manager' | 'barber';
 
+export type ReviewSource = 'google' | 'web';
+
+export type ReviewStatus = 'published' | 'pending' | 'hidden';
+
 export type SmtpSecurity = 'ssl' | 'starttls' | 'tls' | 'none';
 
 export type EmailTemplateKey =
@@ -252,6 +256,18 @@ export interface AvailableSlot {
   chairName: string;
 }
 
+export interface Review {
+  id: string;
+  authorName: string;
+  rating: number; // 1 to 5
+  comment: string;
+  date: string; // YYYY-MM-DD
+  source: ReviewSource;
+  status: ReviewStatus;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface PublicCatalogResponse {
   studio: StudioSettings;
   categories: Category[];
@@ -259,6 +275,7 @@ export interface PublicCatalogResponse {
   barbers: Barber[];
   chairs: Chair[];
   holidays: Holiday[];
+  reviews?: Review[];
 }
 
 export interface AdminStatsResponse {
