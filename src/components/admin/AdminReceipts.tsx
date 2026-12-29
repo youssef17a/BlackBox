@@ -21,6 +21,7 @@ import {
   printThermalReceipt,
 } from '../../lib/printReceipt.ts';
 import { TicketPrintModal } from './TicketPrintModal.tsx';
+import { ThermalReceiptLogo } from './ThermalReceiptLogo.tsx';
 
 interface AdminReceiptsProps {
   studio: StudioSettings;
@@ -378,6 +379,12 @@ export function AdminReceipts({ studio }: AdminReceiptsProps) {
               }`}
             >
               <div className="text-center space-y-0.5">
+                {settings.showLogo && (
+                  <ThermalReceiptLogo
+                    logoUrl={studio.logoUrl}
+                    compact={settings.paperWidth === '58mm'}
+                  />
+                )}
                 <div className="text-sm font-bold uppercase tracking-wide">
                   {settings.legalName || studio.name}
                 </div>

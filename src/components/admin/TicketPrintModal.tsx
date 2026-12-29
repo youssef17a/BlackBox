@@ -25,6 +25,7 @@ import {
   PAYMENT_METHOD_LABELS,
   printThermalReceipt,
 } from '../../lib/printReceipt.ts';
+import { ThermalReceiptLogo } from './ThermalReceiptLogo.tsx';
 
 const QUICK_EXTRAS: Array<{ label: string; unitPriceCents: number }> = [
   { label: 'Cera mate', unitPriceCents: 1200 },
@@ -481,6 +482,12 @@ export function TicketPrintModal({
                 }`}
               >
                 <div className="text-center space-y-0.5">
+                  {previewIssuer?.showLogo !== false && (
+                    <ThermalReceiptLogo
+                      logoUrl={studio.logoUrl}
+                      compact={previewIssuer?.paperWidth === '58mm'}
+                    />
+                  )}
                   <div className="text-sm font-bold uppercase tracking-wide">
                     {previewIssuer?.legalName || studio.name}
                   </div>

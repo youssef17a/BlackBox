@@ -59,6 +59,20 @@ function sanitizePrintLogoUrl(url?: string): string {
   return '';
 }
 
+const MINIMAL_THERMAL_LOGO_SVG = `
+  <div class="logo-wrap">
+    <svg width="46" height="46" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <rect x="4" y="4" width="56" height="56" stroke="#000000" stroke-width="3.2"/>
+      <rect x="11" y="11" width="42" height="42" stroke="#000000" stroke-width="1"/>
+      <text x="32" y="40.5" text-anchor="middle" fill="#000000" font-family="Georgia, 'Times New Roman', serif" font-size="24" font-weight="700" letter-spacing="-1">BB</text>
+    </svg>
+    <div class="logo-sub">
+      <span class="logo-bar"></span>
+      <span>STUDIO</span>
+      <span class="logo-bar"></span>
+    </div>
+  </div>`;
+
 export function buildThermalReceiptHtml(
   receipt: Receipt,
   currencySymbol = '€',
@@ -68,6 +82,11 @@ export function buildThermalReceiptHtml(
   const widthMm = issuer.paperWidth === '58mm' ? 58 : 80;
   const contentWidthMm = widthMm === 58 ? 48 : 70;
   const resolvedLogo = issuer.showLogo ? sanitizePrintLogoUrl(logoUrl) : '';
+  const headerLogoHtml = issuer.showLogo
+    ? resolvedLogo
+      ? `<img src="${escapeHtml(resolvedLogo)}" alt="" class="logo" />`
+      : MINIMAL_THERMAL_LOGO_SVG
+    : '';
 
   const itemRows = receipt.items
     .map((item) => {
@@ -124,7 +143,31 @@ export function buildThermalReceiptHtml(
       max-height: 14mm;
       max-width: 36mm;
       margin: 0 auto 2mm auto;
-      filter: grayscale(100%) contrast(180%);
+      filter: grayscale(100%) contrast(200%);
+    }
+    .logo-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      margin: 0 auto 2.5mm auto;
+    }
+    .logo-sub {
+      margin-top: 1.4mm;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 2mm;
+      font-family: Arial, Helvetica, sans-serif;
+      font-size: ${widthMm === 58 ? '7px' : '8px'};
+      font-weight: 700;
+      letter-spacing: 0.28em;
+      color: #000000;
+    }
+    .logo-bar {
+      display: inline-block;
+      width: 6mm;
+      height: 0.35mm;
+      background: #000000;
     }
     .brand {
       font-size: ${widthMm === 58 ? '14px' : '16px'};
@@ -182,7 +225,7 @@ export function buildThermalReceiptHtml(
 <body>
   <div class="ticket">
     <div class="center">
-      ${resolvedLogo ? `<img src="${escapeHtml(resolvedLogo)}" alt="" class="logo" />` : ''}
+      ${headerLogoHtml}
       <div class="brand">${escapeHtml(issuer.legalName)}</div>
       ${issuer.cif ? `<div class="muted">CIF/NIF: ${escapeHtml(issuer.cif)}</div>` : ''}
       ${issuer.address ? `<div class="muted">${escapeHtml(issuer.address)}</div>` : ''}
