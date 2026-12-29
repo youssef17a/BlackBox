@@ -21,6 +21,11 @@ import type {
   ScheduleDay,
   Service,
   ServiceImage,
+  TvBarberColumn,
+  TvBoardResponse,
+  TvPrivacyMode,
+  TvSettings,
+  TvTimelineItem,
 } from './src/types.ts';
 import {
   hashPassword,
@@ -45,6 +50,9 @@ import {
   computeAvailableSlots,
   formatLocalDate,
   formatMinutesToTime,
+  getBarberScheduleForDate,
+  isBarberHoliday,
+  isStudioHoliday,
   parseTimeToMinutes,
   validateSlotAvailability,
 } from './server/availability.ts';
@@ -55,13 +63,15 @@ import {
   sendTestSmtpEmail,
   verifySmtpConnection,
 } from './server/email.ts';
-import { getEffectiveShifts, syncScheduleDayFromShifts } from './src/lib/format.ts';
+import { getAutoBreaks, getEffectiveShifts, syncScheduleDayFromShifts } from './src/lib/format.ts';
 import {
   appendAudit,
   createDefaultReceiptSettings,
+  createDefaultTvSettings,
   createLocalBackup,
   decryptSecret,
   encryptSecret,
+  generateTvToken,
   listLocalBackups,
   mutateDb,
   nextAppointmentCode,
@@ -141,6 +151,31 @@ const receiptSettingsSchema = z.object({
     .default('¿Te gustó nuestro servicio?\nDéjanos tu valoración en Google Maps'),
   reviewQrUrl: z.string().trim().max(500).default(''),
 });
+
+const tvSettingsSchema = z.object({
+  enabled: z.boolean().default(true),
+  privacyMode: z.enum(['initials', 'first_name', 'full_name']).default('initials'),
+  showFreeSlots: z.boolean().default(true),
+  showUpcomingTomorrow: z.boolean().default(true),
+  refreshSeconds: z.number().int().min(10).max(120).default(20),
+});
+
+function formatTvClientName(firstName: string, lastName: string, mode: TvPrivacyMode): string {
+  const first = String(firstName || '').trim();
+  const last = String(lastName || '').trim();
+  if (!first && !last) return 'Cliente';
+  if (mode === 'full_name') return [first, last].filter(Boolean).join(' ');
+  if (mode === 'first_name' || !last) return first || last;
+  return `${first} ${last[0].toUpperCase()}.`;
+}
+
+function verifyTvTokenSafe(provided: string, expected: string): boolean {
+  if (!provided || !expected) return false;
+  const a = Buffer.from(provided, 'utf8');
+  const b = Buffer.from(expected, 'utf8');
+  if (a.length !== b.length) return false;
+  return crypto.timingSafeEqual(a, b);
+}
 
 const receiptItemSchema = z.object({
   id: z.string().trim().min(1).max(60).optional(),
@@ -3247,6 +3282,408 @@ async function startServer(): Promise<void> {
         return;
       }
       res.json({ template });
+    }),
+  );
+
+  // =========================================================================
+  // LIVE WALL TV BOARD (Token-protected, zero contact PII) & ADMIN SETTINGS
+  // =========================================================================
+  app.get(
+    '/api/tv/board',
+    asyncHandler(async (req, res) => {
+      const providedToken = String(req.query.k || '').trim();
+      const result = await readDb((state) => {
+        const tv = state.tvSettings || createDefaultTvSettings();
+        if (!tv.enabled || !verifyTvTokenSafe(providedToken, tv.token)) {
+          return null;
+        }
+
+        const now = new Date();
+        const todayStr = formatLocalDate(now);
+        const tomorrowDate = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 12, 0, 0);
+        const tomorrowStr = formatLocalDate(tomorrowDate);
+        const nowMinutes = now.getHours() * 60 + now.getMinutes();
+        const minFreeGap = Math.max(15, state.studio.slotIntervalMinutes || 15);
+        const chairById = new Map(state.chairs.map((c) => [c.id, c.name]));
+
+        const studioHol = isStudioHoliday(todayStr, state.holidays);
+        const activeBarbers = state.barbers
+          .filter((b) => b.active)
+          .sort((a, b) => a.sortOrder - b.sortOrder);
+
+        let totalToday = 0;
+        let completedToday = 0;
+        let remainingToday = 0;
+        let busyNow = 0;
+        let freeGapsCount = 0;
+        let nextFreeOverall: TvBoardResponse['summary']['nextFreeOverall'] = null;
+
+        const barberColumns: TvBarberColumn[] = activeBarbers.map((barber) => {
+          const chairName = (barber.chairId && chairById.get(barber.chairId)) || '';
+          const todayAppts = state.appointments
+            .filter(
+              (a) =>
+                a.date === todayStr &&
+                a.barberId === barber.id &&
+                a.status !== 'cancelled' &&
+                a.status !== 'no_show',
+            )
+            .sort((a, b) => a.startMinutes - b.startMinutes);
+
+          const completedCount = todayAppts.filter((a) => a.status === 'completed').length;
+          const todayCount = todayAppts.length;
+          totalToday += todayCount;
+          completedToday += completedCount;
+
+          if (studioHol) {
+            return {
+              id: barber.id,
+              name: barber.name,
+              specialty: barber.specialty,
+              avatarUrl: barber.avatarUrl,
+              chairName,
+              workingToday: false,
+              holidayLabel: studioHol.label,
+              state: 'off',
+              current: null,
+              nextAppointment: null,
+              nextFree: null,
+              todayCount,
+              completedCount,
+              freeMinutesLeft: 0,
+              items: [],
+            };
+          }
+
+          const bHol = isBarberHoliday(todayStr, barber.id, state.holidays);
+          if (bHol) {
+            return {
+              id: barber.id,
+              name: barber.name,
+              specialty: barber.specialty,
+              avatarUrl: barber.avatarUrl,
+              chairName,
+              workingToday: false,
+              holidayLabel: bHol.label,
+              state: 'off',
+              current: null,
+              nextAppointment: null,
+              nextFree: null,
+              todayCount,
+              completedCount,
+              freeMinutesLeft: 0,
+              items: [],
+            };
+          }
+
+          const schedule = getBarberScheduleForDate(barber, todayStr, state.studio);
+          const shifts = schedule && schedule.enabled ? getEffectiveShifts(schedule) : [];
+          if (!schedule || !schedule.enabled || shifts.length === 0) {
+            return {
+              id: barber.id,
+              name: barber.name,
+              specialty: barber.specialty,
+              avatarUrl: barber.avatarUrl,
+              chairName,
+              workingToday: false,
+              state: 'off',
+              current: null,
+              nextAppointment: null,
+              nextFree: null,
+              todayCount,
+              completedCount,
+              freeMinutesLeft: 0,
+              items: [],
+            };
+          }
+
+          const parsedShifts = shifts
+            .map((s) => ({
+              start: parseTimeToMinutes(s.start),
+              end: parseTimeToMinutes(s.end),
+            }))
+            .filter((s) => s.start >= 0 && s.end > s.start)
+            .sort((a, b) => a.start - b.start);
+
+          const openAppts = todayAppts.filter(
+            (a) => (a.status === 'confirmed' || a.status === 'pending') && a.endMinutes > nowMinutes,
+          );
+          remainingToday += openAppts.length;
+
+          const toItem = (a: Appointment, kind: 'current' | 'appointment'): TvTimelineItem => ({
+            id: a.id,
+            kind,
+            startTime: a.startTime,
+            endTime: a.endTime,
+            startMinutes: a.startMinutes,
+            endMinutes: a.endMinutes,
+            durationMinutes: a.serviceSnapshot?.durationMinutes || Math.max(0, a.endMinutes - a.startMinutes),
+            label: formatTvClientName(a.clientFirstName, a.clientLastName, tv.privacyMode),
+            serviceName: a.serviceSnapshot?.name || '',
+            status: a.status,
+            chairName: (a.chairId && chairById.get(a.chairId)) || chairName,
+          });
+
+          const currentAppt =
+            openAppts.find((a) => a.startMinutes <= nowMinutes && nowMinutes < a.endMinutes) || null;
+          const current = currentAppt ? toItem(currentAppt, 'current') : null;
+          if (current) busyNow += 1;
+
+          const futureAppts = openAppts
+            .filter((a) => a.id !== currentAppt?.id)
+            .map((a) => toItem(a, 'appointment'));
+
+          const timeline: TvTimelineItem[] = [...futureAppts];
+          let freeMinutesLeft = 0;
+          const freeItems: TvTimelineItem[] = [];
+
+          if (tv.showFreeSlots) {
+            const busyIntervals = todayAppts
+              .filter((a) => a.status === 'confirmed' || a.status === 'pending' || a.status === 'completed')
+              .map((a) => ({ start: a.startMinutes, end: a.endMinutes }))
+              .sort((a, b) => a.start - b.start);
+
+            for (const shift of parsedShifts) {
+              const effStart = Math.max(shift.start, nowMinutes);
+              if (effStart >= shift.end) continue;
+
+              let cursor = effStart;
+              for (const b of busyIntervals) {
+                if (b.end <= cursor) continue;
+                if (b.start >= shift.end) break;
+                if (b.start > cursor) {
+                  const dur = b.start - cursor;
+                  if (dur >= minFreeGap) {
+                    freeMinutesLeft += dur;
+                    const item: TvTimelineItem = {
+                      id: `free-${barber.id}-${cursor}`,
+                      kind: 'free',
+                      startTime: formatMinutesToTime(cursor),
+                      endTime: formatMinutesToTime(b.start),
+                      startMinutes: cursor,
+                      endMinutes: b.start,
+                      durationMinutes: dur,
+                    };
+                    freeItems.push(item);
+                    timeline.push(item);
+                  }
+                }
+                cursor = Math.max(cursor, b.end);
+                if (cursor >= shift.end) break;
+              }
+              if (cursor < shift.end) {
+                const dur = shift.end - cursor;
+                if (dur >= minFreeGap) {
+                  freeMinutesLeft += dur;
+                  const item: TvTimelineItem = {
+                    id: `free-${barber.id}-${cursor}`,
+                    kind: 'free',
+                    startTime: formatMinutesToTime(cursor),
+                    endTime: formatMinutesToTime(shift.end),
+                    startMinutes: cursor,
+                    endMinutes: shift.end,
+                    durationMinutes: dur,
+                  };
+                  freeItems.push(item);
+                  timeline.push(item);
+                }
+              }
+            }
+
+            const autoBreaks = getAutoBreaks(shifts);
+            for (const br of autoBreaks) {
+              const bStart = parseTimeToMinutes(br.start);
+              const bEnd = parseTimeToMinutes(br.end);
+              if (bEnd > nowMinutes && bEnd > bStart) {
+                timeline.push({
+                  id: `brk-${barber.id}-${bStart}`,
+                  kind: 'break',
+                  startTime: br.start,
+                  endTime: br.end,
+                  startMinutes: bStart,
+                  endMinutes: bEnd,
+                  durationMinutes: bEnd - bStart,
+                  label: 'Descanso',
+                });
+              }
+            }
+          }
+
+          timeline.sort((a, b) => a.startMinutes - b.startMinutes || a.endMinutes - b.endMinutes);
+          freeItems.sort((a, b) => a.startMinutes - b.startMinutes);
+          freeGapsCount += freeItems.length;
+
+          const nextFree = freeItems[0] || null;
+          if (
+            nextFree &&
+            (!nextFreeOverall || nextFree.startMinutes < parseTimeToMinutes(nextFreeOverall.time))
+          ) {
+            nextFreeOverall = {
+              time: nextFree.startTime,
+              endTime: nextFree.endTime,
+              barberName: barber.name,
+              durationMinutes: nextFree.durationMinutes,
+            };
+          }
+
+          const inShiftNow = parsedShifts.some((s) => nowMinutes >= s.start && nowMinutes < s.end);
+          const inBreakNow = getAutoBreaks(shifts).some((br) => {
+            const bStart = parseTimeToMinutes(br.start);
+            const bEnd = parseTimeToMinutes(br.end);
+            return nowMinutes >= bStart && nowMinutes < bEnd;
+          });
+          const lastShiftEnd = parsedShifts[parsedShifts.length - 1]?.end ?? 0;
+
+          let barberState: TvBarberColumn['state'] = 'off';
+          if (current) barberState = 'busy';
+          else if (inShiftNow) barberState = 'free';
+          else if (inBreakNow) barberState = 'break';
+          else if (nowMinutes < lastShiftEnd) barberState = 'off';
+
+          return {
+            id: barber.id,
+            name: barber.name,
+            specialty: barber.specialty,
+            avatarUrl: barber.avatarUrl,
+            chairName,
+            workingToday: true,
+            state: barberState,
+            current,
+            nextAppointment: futureAppts[0] || null,
+            nextFree,
+            todayCount,
+            completedCount,
+            freeMinutesLeft,
+            items: timeline,
+          };
+        });
+
+        const anyWorking = barberColumns.some((b) => b.workingToday);
+        const barberNameMap = new Map(state.barbers.map((b) => [b.id, b.name]));
+        const tomorrowPreview = tv.showUpcomingTomorrow
+          ? state.appointments
+              .filter(
+                (a) =>
+                  a.date === tomorrowStr &&
+                  (a.status === 'confirmed' || a.status === 'pending'),
+              )
+              .sort((a, b) => a.startMinutes - b.startMinutes)
+              .slice(0, 6)
+              .map((a) => ({
+                startTime: a.startTime,
+                endTime: a.endTime,
+                clientLabel: formatTvClientName(a.clientFirstName, a.clientLastName, tv.privacyMode),
+                serviceName: a.serviceSnapshot?.name || '',
+                barberName: barberNameMap.get(a.barberId) || a.barberName,
+              }))
+          : [];
+
+        const payload: TvBoardResponse = {
+          studio: {
+            name: state.studio.name,
+            logoUrl: state.studio.logoUrl,
+            website: state.studio.website || 'https://blackboxstudio.es',
+          },
+          serverTimeIso: now.toISOString(),
+          date: todayStr,
+          nowMinutes,
+          closedToday: Boolean(studioHol) || !anyWorking,
+          closedReason: studioHol?.label || (!anyWorking ? 'Día cerrado' : undefined),
+          refreshSeconds: tv.refreshSeconds || 20,
+          summary: {
+            totalToday,
+            completedToday,
+            remainingToday,
+            busyNow,
+            freeGapsCount,
+            nextFreeOverall,
+          },
+          barbers: barberColumns,
+          tomorrowPreview,
+        };
+        return payload;
+      });
+
+      if (!result) {
+        res.status(403).json({
+          error: 'Enlace de pantalla TV no válido o desactivado.',
+        });
+        return;
+      }
+      res.setHeader('Cache-Control', 'no-store');
+      res.json(result);
+    }),
+  );
+
+  app.get(
+    '/api/admin/tv-settings',
+    requireAuth,
+    asyncHandler(async (_req, res) => {
+      const settings = await mutateDb((state) => {
+        if (!state.tvSettings || !state.tvSettings.token) {
+          state.tvSettings = createDefaultTvSettings();
+        }
+        return state.tvSettings;
+      });
+      res.json({ settings });
+    }),
+  );
+
+  app.put(
+    '/api/admin/tv-settings',
+    requireAuth,
+    requireRole(['super_admin']),
+    asyncHandler(async (req: AuthenticatedRequest, res) => {
+      const parsed = tvSettingsSchema.safeParse(req.body);
+      if (!parsed.success) {
+        res.status(400).json({ error: parsed.error.issues[0]?.message || 'Ajustes de TV no válidos.' });
+        return;
+      }
+      const settings = await mutateDb((state) => {
+        const current = state.tvSettings?.token ? state.tvSettings : createDefaultTvSettings();
+        const next: TvSettings = {
+          ...current,
+          ...parsed.data,
+          token: current.token,
+          updatedAt: new Date().toISOString(),
+        };
+        state.tvSettings = next;
+        appendAudit(state, {
+          ...getActor(req),
+          action: 'TV_SETTINGS_UPDATED',
+          entityType: 'tv_settings',
+          entityId: 'tv_settings',
+          summary: `Configuración de pantalla TV actualizada (${next.enabled ? 'activa' : 'pausada'}, privacidad: ${next.privacyMode}).`,
+        });
+        return next;
+      });
+      res.json({ settings });
+    }),
+  );
+
+  app.post(
+    '/api/admin/tv-settings/regenerate',
+    requireAuth,
+    requireRole(['super_admin']),
+    asyncHandler(async (req: AuthenticatedRequest, res) => {
+      const settings = await mutateDb((state) => {
+        const current = state.tvSettings?.token ? state.tvSettings : createDefaultTvSettings();
+        const next: TvSettings = {
+          ...current,
+          token: generateTvToken(),
+          updatedAt: new Date().toISOString(),
+        };
+        state.tvSettings = next;
+        appendAudit(state, {
+          ...getActor(req),
+          action: 'TV_TOKEN_REGENERATED',
+          entityType: 'tv_settings',
+          entityId: 'tv_settings',
+          summary: 'Enlace secreto de la pantalla TV regenerado.',
+        });
+        return next;
+      });
+      res.json({ settings });
     }),
   );
 

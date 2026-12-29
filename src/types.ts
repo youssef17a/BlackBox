@@ -58,6 +58,87 @@ export interface ReceiptSettings {
   updatedAt?: string;
 }
 
+export type TvPrivacyMode = 'initials' | 'first_name' | 'full_name';
+
+export interface TvSettings {
+  token: string;
+  enabled: boolean;
+  privacyMode: TvPrivacyMode;
+  showFreeSlots: boolean;
+  showUpcomingTomorrow: boolean;
+  refreshSeconds: number;
+  updatedAt?: string;
+}
+
+export type TvSlotKind = 'current' | 'appointment' | 'free' | 'break';
+
+export interface TvTimelineItem {
+  id: string;
+  kind: TvSlotKind;
+  startTime: string;
+  endTime: string;
+  startMinutes: number;
+  endMinutes: number;
+  durationMinutes: number;
+  label?: string;
+  serviceName?: string;
+  status?: AppointmentStatus;
+  chairName?: string;
+}
+
+export interface TvBarberColumn {
+  id: string;
+  name: string;
+  specialty: string;
+  avatarUrl: string;
+  chairName: string;
+  workingToday: boolean;
+  holidayLabel?: string;
+  state: 'busy' | 'free' | 'break' | 'off';
+  current: TvTimelineItem | null;
+  nextAppointment: TvTimelineItem | null;
+  nextFree: TvTimelineItem | null;
+  todayCount: number;
+  completedCount: number;
+  freeMinutesLeft: number;
+  items: TvTimelineItem[];
+}
+
+export interface TvBoardResponse {
+  studio: {
+    name: string;
+    logoUrl: string;
+    website: string;
+  };
+  serverTimeIso: string;
+  date: string;
+  nowMinutes: number;
+  closedToday: boolean;
+  closedReason?: string;
+  refreshSeconds: number;
+  summary: {
+    totalToday: number;
+    completedToday: number;
+    remainingToday: number;
+    busyNow: number;
+    freeGapsCount: number;
+    nextFreeOverall: {
+      time: string;
+      endTime: string;
+      barberName: string;
+      durationMinutes: number;
+    } | null;
+  };
+  barbers: TvBarberColumn[];
+  tomorrowPreview: Array<{
+    startTime: string;
+    endTime: string;
+    clientLabel: string;
+    serviceName: string;
+    barberName: string;
+  }>;
+}
+
 export interface ReceiptExtraItem {
   id: string;
   label: string;

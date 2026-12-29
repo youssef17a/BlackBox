@@ -19,6 +19,7 @@ import type {
   Service,
   SmtpConfigPublic,
   StudioSettings,
+  TvSettings,
 } from '../src/types.ts';
 import type { StoredSmtpConfig } from './email.ts';
 import { formatLocalDate, parseTimeToMinutes } from './availability.ts';
@@ -54,9 +55,26 @@ export interface DatabaseState {
   receiptSeq: number;
   receiptSettings: ReceiptSettings;
   receipts: Receipt[];
+  tvSettings: TvSettings;
   smtp: StoredSmtpConfig;
   emailTemplates: EmailTemplate[];
   auditLog: AuditLogEntry[];
+}
+
+export function generateTvToken(): string {
+  return crypto.randomBytes(16).toString('hex');
+}
+
+export function createDefaultTvSettings(): TvSettings {
+  return {
+    token: generateTvToken(),
+    enabled: true,
+    privacyMode: 'initials',
+    showFreeSlots: true,
+    showUpcomingTomorrow: true,
+    refreshSeconds: 20,
+    updatedAt: new Date().toISOString(),
+  };
 }
 
 export function createDefaultReceiptSettings(studio?: Partial<StudioSettings>): ReceiptSettings {
@@ -684,6 +702,7 @@ function createInitialState(): DatabaseState {
       website: 'https://blackboxstudio.es',
     }),
     receipts: [],
+    tvSettings: createDefaultTvSettings(),
     smtp: {
       enabled: false,
       host: 'smtp.gmail.com',
@@ -744,6 +763,9 @@ function loadStateSync(): DatabaseState {
     }
     if (!Array.isArray(parsed.receipts)) {
       parsed.receipts = [];
+    }
+    if (!parsed.tvSettings || typeof parsed.tvSettings !== 'object' || !parsed.tvSettings.token) {
+      parsed.tvSettings = createDefaultTvSettings();
     }
     cachedState = parsed;
     return cachedState;

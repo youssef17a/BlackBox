@@ -15,6 +15,7 @@ import {
   Settings,
   Shield,
   ShieldCheck,
+  Tv,
   Users,
   UserSquare2,
   X,
@@ -41,6 +42,7 @@ import { AdminServices } from './AdminServices.tsx';
 import { AdminTeam } from './AdminTeam.tsx';
 import { AdminClients } from './AdminClients.tsx';
 import { AdminReceipts } from './AdminReceipts.tsx';
+import { AdminTvSettings } from './AdminTvSettings.tsx';
 import { AdminMailSettings } from './AdminMailSettings.tsx';
 import { AdminMfaSettings } from './AdminMfaSettings.tsx';
 import {
@@ -58,6 +60,7 @@ type AdminTab =
   | 'schedules'
   | 'clients'
   | 'receipts'
+  | 'tv'
   | 'mail'
   | 'security'
   | 'studio'
@@ -147,6 +150,7 @@ export function AdminLayout({
     { id: 'team', label: 'Equipo y sillas', icon: UserSquare2 },
     { id: 'clients', label: 'Clientes e historial', icon: Users },
     { id: 'receipts', label: 'Tiquets e impresora', icon: Printer, superOnly: true },
+    { id: 'tv', label: 'Pantalla TV', icon: Tv },
     { id: 'mail', label: 'Configuración de correo', icon: Mail, superOnly: true },
     { id: 'security', label: 'Seguridad y MFA', icon: ShieldCheck },
     { id: 'studio', label: 'Datos del estudio', icon: Settings },
@@ -377,6 +381,8 @@ export function AdminLayout({
               )}
 
               {tab === 'receipts' && isSuperAdmin && <AdminReceipts studio={studio} />}
+
+              {tab === 'tv' && <AdminTvSettings isSuperAdmin={isSuperAdmin} />}
 
               {tab === 'mail' && isSuperAdmin && <AdminMailSettings />}
 

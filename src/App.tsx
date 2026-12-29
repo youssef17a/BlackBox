@@ -28,14 +28,23 @@ import { AdminLayout } from './components/admin/AdminLayout.tsx';
 import { ManageBookingView } from './components/public/ManageBookingView.tsx';
 import { ResetPasswordView } from './components/admin/ResetPasswordView.tsx';
 import { OfflineIndicator } from './components/ui/OfflineIndicator.tsx';
+import { TvBoardView } from './components/public/TvBoardView.tsx';
 
 type AppRoute =
   | { mode: 'public' }
   | { mode: 'admin' }
   | { mode: 'manage'; token: string }
-  | { mode: 'reset'; token: string };
+  | { mode: 'reset'; token: string }
+  | { mode: 'tv'; token: string };
 
-function parseHashRoute(hash: string): AppRoute {
+function parseAppRoute(): AppRoute {
+  const { pathname, search, hash } = window.location;
+  if (pathname === '/tv' || pathname === '/tv/') {
+    const params = new URLSearchParams(search);
+    return { mode: 'tv', token: params.get('k') || '' };
+  }
+  const tvHashMatch = /^#tv\/([a-f0-9]{16,128})$/i.exec(hash);
+  if (tvHashMatch) return { mode: 'tv', token: tvHashMatch[1] };
   if (hash === '#admin') return { mode: 'admin' };
   const manageMatch = /^#cita\/([a-f0-9]{24,64})$/i.exec(hash);
   if (manageMatch) return { mode: 'manage', token: manageMatch[1] };
@@ -45,7 +54,7 @@ function parseHashRoute(hash: string): AppRoute {
 }
 
 export default function App() {
-  const [route, setRoute] = useState<AppRoute>(() => parseHashRoute(window.location.hash));
+  const [route, setRoute] = useState<AppRoute>(() => parseAppRoute());
   const mode = route.mode;
   const [locale, setLocale] = useState<SupportedLocale>(() => readStoredLocale());
   const [cookieConsent, setCookieConsent] = useState<CookieConsentState | null>(() =>
@@ -132,7 +141,7 @@ export default function App() {
 
   useEffect(() => {
     const onHash = () => {
-      setRoute(parseHashRoute(window.location.hash));
+      setRoute(parseAppRoute());
     };
     window.addEventListener('hashchange', onHash);
     return () => window.removeEventListener('hashchange', onHash);
@@ -152,6 +161,10 @@ export default function App() {
     setBookingService(service);
     setBookingBarberId(barberId);
     setBookingOpen(true);
+  }
+
+  if (route.mode === 'tv') {
+    return <TvBoardView token={route.token} />;
   }
 
   if (route.mode === 'manage') {
