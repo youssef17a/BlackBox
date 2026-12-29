@@ -1,3 +1,4 @@
+import blackboxThermalLogo from '../assets/images/blackbox_studio_logo_black.png';
 import type { PaymentMethod, Receipt, ReceiptExtraItem } from '../types.ts';
 
 export const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = {
@@ -59,19 +60,12 @@ function sanitizePrintLogoUrl(url?: string): string {
   return '';
 }
 
-const MINIMAL_THERMAL_LOGO_SVG = `
-  <div class="logo-wrap">
-    <svg width="46" height="46" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
-      <rect x="4" y="4" width="56" height="56" stroke="#000000" stroke-width="3.2"/>
-      <rect x="11" y="11" width="42" height="42" stroke="#000000" stroke-width="1"/>
-      <text x="32" y="40.5" text-anchor="middle" fill="#000000" font-family="Georgia, 'Times New Roman', serif" font-size="24" font-weight="700" letter-spacing="-1">BB</text>
-    </svg>
-    <div class="logo-sub">
-      <span class="logo-bar"></span>
-      <span>STUDIO</span>
-      <span class="logo-bar"></span>
-    </div>
-  </div>`;
+function resolveBundledLogoUrl(assetUrl: string): string {
+  if (!assetUrl) return '';
+  if (assetUrl.startsWith('data:image/')) return assetUrl;
+  if (assetUrl.startsWith('/')) return `${window.location.origin}${assetUrl}`;
+  return assetUrl;
+}
 
 export function buildThermalReceiptHtml(
   receipt: Receipt,
@@ -81,11 +75,14 @@ export function buildThermalReceiptHtml(
   const issuer = receipt.issuerSnapshot;
   const widthMm = issuer.paperWidth === '58mm' ? 58 : 80;
   const contentWidthMm = widthMm === 58 ? 48 : 70;
-  const resolvedLogo = issuer.showLogo ? sanitizePrintLogoUrl(logoUrl) : '';
+  const customLogo = issuer.showLogo ? sanitizePrintLogoUrl(logoUrl) : '';
+  const defaultLogo = issuer.showLogo ? resolveBundledLogoUrl(blackboxThermalLogo) : '';
   const headerLogoHtml = issuer.showLogo
-    ? resolvedLogo
-      ? `<img src="${escapeHtml(resolvedLogo)}" alt="" class="logo" />`
-      : MINIMAL_THERMAL_LOGO_SVG
+    ? customLogo
+      ? `<img src="${escapeHtml(customLogo)}" alt="BlackBox Studio" class="logo" />`
+      : defaultLogo
+        ? `<img src="${escapeHtml(defaultLogo)}" alt="BlackBox Studio" class="logo-brand" />`
+        : ''
     : '';
 
   const itemRows = receipt.items
@@ -140,34 +137,18 @@ export function buildThermalReceiptHtml(
     .center { text-align: center; }
     .logo {
       display: block;
-      max-height: 14mm;
-      max-width: 36mm;
+      max-height: ${widthMm === 58 ? '14mm' : '16mm'};
+      max-width: ${widthMm === 58 ? '34mm' : '42mm'};
       margin: 0 auto 2mm auto;
       filter: grayscale(100%) contrast(200%);
     }
-    .logo-wrap {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
+    .logo-brand {
+      display: block;
+      max-height: ${widthMm === 58 ? '15mm' : '19mm'};
+      max-width: ${widthMm === 58 ? '38mm' : '48mm'};
+      width: auto;
+      height: auto;
       margin: 0 auto 2.5mm auto;
-    }
-    .logo-sub {
-      margin-top: 1.4mm;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 2mm;
-      font-family: Arial, Helvetica, sans-serif;
-      font-size: ${widthMm === 58 ? '7px' : '8px'};
-      font-weight: 700;
-      letter-spacing: 0.28em;
-      color: #000000;
-    }
-    .logo-bar {
-      display: inline-block;
-      width: 6mm;
-      height: 0.35mm;
-      background: #000000;
     }
     .brand {
       font-size: ${widthMm === 58 ? '14px' : '16px'};
@@ -347,7 +328,10 @@ export function printThermalReceipt(
   doc.write(html);
   doc.close();
 
+  let printed = false;
   const triggerPrint = () => {
+    if (printed) return;
+    printed = true;
     try {
       iframe.contentWindow?.focus();
       iframe.contentWindow?.print();
@@ -358,9 +342,28 @@ export function printThermalReceipt(
     }
   };
 
+  const waitForImagesAndPrint = () => {
+    const imgs = Array.from(iframe.contentWindow?.document.images || []);
+    const pending = imgs.filter((img) => !img.complete);
+    if (pending.length === 0) {
+      window.setTimeout(triggerPrint, 120);
+      return;
+    }
+    let remaining = pending.length;
+    const onDone = () => {
+      remaining -= 1;
+      if (remaining <= 0) window.setTimeout(triggerPrint, 80);
+    };
+    pending.forEach((img) => {
+      img.addEventListener('load', onDone, { once: true });
+      img.addEventListener('error', onDone, { once: true });
+    });
+    window.setTimeout(triggerPrint, 1200);
+  };
+
   if (iframe.contentWindow?.document.readyState === 'complete') {
-    window.setTimeout(triggerPrint, 180);
+    waitForImagesAndPrint();
   } else {
-    iframe.onload = () => window.setTimeout(triggerPrint, 180);
+    iframe.onload = waitForImagesAndPrint;
   }
 }
