@@ -10,6 +10,7 @@ import {
   LogOut,
   Mail,
   Menu,
+  Printer,
   Scissors,
   Settings,
   Shield,
@@ -39,6 +40,7 @@ import { AdminCalendar } from './AdminCalendar.tsx';
 import { AdminServices } from './AdminServices.tsx';
 import { AdminTeam } from './AdminTeam.tsx';
 import { AdminClients } from './AdminClients.tsx';
+import { AdminReceipts } from './AdminReceipts.tsx';
 import { AdminMailSettings } from './AdminMailSettings.tsx';
 import { AdminMfaSettings } from './AdminMfaSettings.tsx';
 import {
@@ -55,6 +57,7 @@ type AdminTab =
   | 'team'
   | 'schedules'
   | 'clients'
+  | 'receipts'
   | 'mail'
   | 'security'
   | 'studio'
@@ -143,6 +146,7 @@ export function AdminLayout({
     { id: 'schedules', label: 'Horarios', icon: Clock },
     { id: 'team', label: 'Equipo y sillas', icon: UserSquare2 },
     { id: 'clients', label: 'Clientes e historial', icon: Users },
+    { id: 'receipts', label: 'Tiquets e impresora', icon: Printer, superOnly: true },
     { id: 'mail', label: 'Configuración de correo', icon: Mail, superOnly: true },
     { id: 'security', label: 'Seguridad y MFA', icon: ShieldCheck },
     { id: 'studio', label: 'Datos del estudio', icon: Settings },
@@ -371,6 +375,8 @@ export function AdminLayout({
               {tab === 'clients' && (
                 <AdminClients studio={studio} clients={clients} />
               )}
+
+              {tab === 'receipts' && isSuperAdmin && <AdminReceipts studio={studio} />}
 
               {tab === 'mail' && isSuperAdmin && <AdminMailSettings />}
 

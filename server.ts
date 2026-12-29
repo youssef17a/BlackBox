@@ -14,6 +14,9 @@ import type {
   Chair,
   Client,
   Holiday,
+  Receipt,
+  ReceiptExtraItem,
+  ReceiptSettings,
   Review,
   ScheduleDay,
   Service,
@@ -55,6 +58,7 @@ import {
 import { getEffectiveShifts, syncScheduleDayFromShifts } from './src/lib/format.ts';
 import {
   appendAudit,
+  createDefaultReceiptSettings,
   createLocalBackup,
   decryptSecret,
   encryptSecret,
@@ -108,6 +112,64 @@ const adminReviewUpdateSchema = z.object({
 });
 
 const reviewCooldownByIp = new Map<string, number>();
+
+const receiptSettingsSchema = z.object({
+  legalName: z.string().trim().min(1, 'Nombre o razón social obligatorio.').max(140),
+  cif: z.string().trim().max(40).default(''),
+  address: z.string().trim().max(200).default(''),
+  city: z.string().trim().max(120).default(''),
+  phone: z.string().trim().max(50).default(''),
+  email: z.string().trim().max(160).default(''),
+  website: z.string().trim().max(200).default(''),
+  vatIncluded: z.boolean().default(true),
+  vatRate: z.number().min(0).max(50).default(21),
+  ticketPrefix: z
+    .string()
+    .trim()
+    .min(1)
+    .max(8)
+    .regex(/^[A-Za-z0-9-]+$/, 'El prefijo solo puede contener letras, números o guiones.')
+    .default('T'),
+  paperWidth: z.enum(['80mm', '58mm']).default('80mm'),
+  footerMessage: z.string().trim().max(400).default(''),
+  showLogo: z.boolean().default(true),
+});
+
+const receiptItemSchema = z.object({
+  id: z.string().trim().min(1).max(60).optional(),
+  label: z.string().trim().min(1, 'Concepto obligatorio.').max(120),
+  quantity: z.number().int().min(1).max(99),
+  unitPriceCents: z.number().int().min(0).max(10_000_000),
+});
+
+const receiptCreateSchema = z.object({
+  appointmentId: z.string().trim().min(1).max(120),
+  paymentMethod: z.enum(['efectivo', 'tarjeta', 'bizum']),
+  items: z.array(receiptItemSchema).min(1, 'Añade al menos un concepto.').max(50),
+  notes: z.string().trim().max(300).optional().default(''),
+});
+
+const receiptRectifySchema = z.object({
+  paymentMethod: z.enum(['efectivo', 'tarjeta', 'bizum']),
+  items: z.array(receiptItemSchema).min(1).max(50),
+  notes: z.string().trim().max(300).optional().default(''),
+});
+
+function computeReceiptTotals(
+  items: ReceiptExtraItem[],
+  vatRate: number,
+  vatIncluded: boolean,
+): { subtotalCents: number; vatCents: number; totalCents: number } {
+  const sumCents = items.reduce((acc, item) => acc + item.quantity * item.unitPriceCents, 0);
+  const safeRate = Math.max(0, Math.min(50, Number(vatRate) || 0));
+  if (vatIncluded) {
+    const subtotalCents = safeRate > 0 ? Math.round(sumCents / (1 + safeRate / 100)) : sumCents;
+    const vatCents = sumCents - subtotalCents;
+    return { subtotalCents, vatCents, totalCents: sumCents };
+  }
+  const vatCents = Math.round(sumCents * (safeRate / 100));
+  return { subtotalCents: sumCents, vatCents, totalCents: sumCents + vatCents };
+}
 
 function sortReviewsNewestFirst(reviews: Review[]): Review[] {
   return [...reviews].sort((a, b) => {
@@ -3178,6 +3240,188 @@ async function startServer(): Promise<void> {
         return;
       }
       res.json({ template });
+    }),
+  );
+
+  // =========================================================================
+  // PROTECTED ADMIN: THERMAL RECEIPTS & FISCAL SETTINGS
+  // =========================================================================
+  app.get(
+    '/api/admin/receipt-settings',
+    requireAuth,
+    asyncHandler(async (_req, res) => {
+      const settings = await readDb(
+        (state) => state.receiptSettings || createDefaultReceiptSettings(state.studio),
+      );
+      res.json({ settings });
+    }),
+  );
+
+  app.put(
+    '/api/admin/receipt-settings',
+    requireAuth,
+    requireRole(['super_admin']),
+    asyncHandler(async (req: AuthenticatedRequest, res) => {
+      const parsed = receiptSettingsSchema.safeParse(req.body);
+      if (!parsed.success) {
+        const msg = parsed.error.issues[0]?.message || 'Datos fiscales del tiquet no válidos.';
+        res.status(400).json({ error: msg });
+        return;
+      }
+      const settings = await mutateDb((state) => {
+        const next: ReceiptSettings = {
+          ...parsed.data,
+          ticketPrefix: parsed.data.ticketPrefix.toUpperCase(),
+          updatedAt: new Date().toISOString(),
+        };
+        state.receiptSettings = next;
+        appendAudit(state, {
+          ...getActor(req),
+          action: 'RECEIPT_SETTINGS_UPDATED',
+          entityType: 'receipt_settings',
+          entityId: 'receipt_settings',
+          summary: `Datos fiscales e impresora de tiquets actualizados (${next.legalName}${next.cif ? ` · CIF ${next.cif}` : ''}, ${next.paperWidth}).`,
+        });
+        return next;
+      });
+      res.json({ settings });
+    }),
+  );
+
+  app.get(
+    '/api/admin/receipts',
+    requireAuth,
+    asyncHandler(async (req, res) => {
+      const appointmentId = String(req.query.appointmentId || '').trim();
+      const receipts = await readDb((state) => {
+        const list = Array.isArray(state.receipts) ? state.receipts : [];
+        const filtered = appointmentId ? list.filter((r) => r.appointmentId === appointmentId) : list;
+        return [...filtered].sort((a, b) => b.issuedAt.localeCompare(a.issuedAt));
+      });
+      res.json({ receipts });
+    }),
+  );
+
+  app.post(
+    '/api/admin/receipts',
+    requireAuth,
+    requireRole(['super_admin', 'manager']),
+    asyncHandler(async (req: AuthenticatedRequest, res) => {
+      const parsed = receiptCreateSchema.safeParse(req.body);
+      if (!parsed.success) {
+        const msg = parsed.error.issues[0]?.message || 'Revisa los conceptos y el método de pago.';
+        res.status(400).json({ error: msg });
+        return;
+      }
+      const actor = getActor(req);
+      const tx = await mutateDb((state) => {
+        const appt = state.appointments.find((a) => a.id === parsed.data.appointmentId);
+        if (!appt) return { error: 'Cita no encontrada.', status: 404 as const };
+        if (!state.receiptSettings) {
+          state.receiptSettings = createDefaultReceiptSettings(state.studio);
+        }
+        if (!Array.isArray(state.receipts)) state.receipts = [];
+        if (typeof state.receiptSeq !== 'number') state.receiptSeq = 0;
+
+        state.receiptSeq += 1;
+        const year = new Date().getFullYear();
+        const prefix = (state.receiptSettings.ticketPrefix || 'T').toUpperCase();
+        const ticketNumber = `${prefix}-${year}-${String(state.receiptSeq).padStart(4, '0')}`;
+
+        const items: ReceiptExtraItem[] = parsed.data.items.map((item, idx) => ({
+          id: item.id || `itm-${Date.now()}-${idx}`,
+          label: item.label,
+          quantity: item.quantity,
+          unitPriceCents: item.unitPriceCents,
+        }));
+        const totals = computeReceiptTotals(
+          items,
+          state.receiptSettings.vatRate,
+          state.receiptSettings.vatIncluded,
+        );
+
+        const receipt: Receipt = {
+          id: `rcp-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`,
+          ticketNumber,
+          appointmentId: appt.id,
+          appointmentCode: appt.code,
+          issuedAt: new Date().toISOString(),
+          barberName: appt.barberName,
+          clientName: `${appt.clientFirstName} ${appt.clientLastName}`.trim(),
+          paymentMethod: parsed.data.paymentMethod,
+          items,
+          ...totals,
+          vatRate: state.receiptSettings.vatRate,
+          notes: parsed.data.notes || undefined,
+          issuedByName: actor.actorName,
+          issuerSnapshot: { ...state.receiptSettings },
+        };
+        state.receipts.unshift(receipt);
+        appendAudit(state, {
+          ...actor,
+          action: 'RECEIPT_ISSUED',
+          entityType: 'receipt',
+          entityId: receipt.id,
+          summary: `Tiquet ${receipt.ticketNumber} emitido (${(receipt.totalCents / 100).toFixed(2)} € · ${receipt.paymentMethod}) para ${receipt.clientName}.`,
+        });
+        return { receipt };
+      });
+      if ('error' in tx) {
+        res.status(tx.status ?? 400).json({ error: tx.error });
+        return;
+      }
+      res.status(201).json({ receipt: tx.receipt });
+    }),
+  );
+
+  app.put(
+    '/api/admin/receipts/:id',
+    requireAuth,
+    requireRole(['super_admin']),
+    asyncHandler(async (req: AuthenticatedRequest, res) => {
+      const parsed = receiptRectifySchema.safeParse(req.body);
+      if (!parsed.success) {
+        res.status(400).json({ error: 'Datos de rectificación no válidos.' });
+        return;
+      }
+      const actor = getActor(req);
+      const updated = await mutateDb((state) => {
+        if (!Array.isArray(state.receipts)) state.receipts = [];
+        const existing = state.receipts.find((r) => r.id === req.params.id);
+        if (!existing) return null;
+        const items: ReceiptExtraItem[] = parsed.data.items.map((item, idx) => ({
+          id: item.id || `itm-${Date.now()}-${idx}`,
+          label: item.label,
+          quantity: item.quantity,
+          unitPriceCents: item.unitPriceCents,
+        }));
+        const totals = computeReceiptTotals(
+          items,
+          existing.issuerSnapshot.vatRate,
+          existing.issuerSnapshot.vatIncluded,
+        );
+        existing.paymentMethod = parsed.data.paymentMethod;
+        existing.items = items;
+        existing.subtotalCents = totals.subtotalCents;
+        existing.vatCents = totals.vatCents;
+        existing.totalCents = totals.totalCents;
+        existing.notes = parsed.data.notes || undefined;
+        existing.rectifiedAt = new Date().toISOString();
+        existing.rectifiedByName = actor.actorName;
+        appendAudit(state, {
+          ...actor,
+          action: 'RECEIPT_RECTIFIED',
+          entityType: 'receipt',
+          entityId: existing.id,
+          summary: `Tiquet ${existing.ticketNumber} rectificado (${(existing.totalCents / 100).toFixed(2)} € · ${existing.paymentMethod}).`,
+        });
+        return existing;
+      });
+      if (!updated) {
+        res.status(404).json({ error: 'Tiquet no encontrado.' });
+        return;
+      }
+      res.json({ receipt: updated });
     }),
   );
 

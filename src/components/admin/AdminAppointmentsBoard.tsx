@@ -10,6 +10,7 @@ import {
   Mail,
   Phone,
   Plus,
+  Printer,
   RefreshCw,
   Search,
   UserX,
@@ -30,6 +31,7 @@ import {
   formatTodayISO,
   STATUS_META,
 } from '../../lib/format.ts';
+import { TicketPrintModal } from './TicketPrintModal.tsx';
 
 interface AdminAppointmentsBoardProps {
   studio: StudioSettings;
@@ -67,6 +69,7 @@ export function AdminAppointmentsBoard({
   const [sendEmailOnChange, setSendEmailOnChange] = useState(true);
   const [cancelTarget, setCancelTarget] = useState<Appointment | null>(null);
   const [cancelReason, setCancelReason] = useState('');
+  const [ticketTarget, setTicketTarget] = useState<Appointment | null>(null);
   const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
   const loadAppointments = useCallback(async () => {
@@ -334,6 +337,16 @@ export function AdminAppointmentsBoard({
                 >
                   <UserX className="w-3 h-3" />
                   <span>No vino</span>
+                </button>
+              )}
+              {appt.status !== 'cancelled' && (
+                <button
+                  type="button"
+                  onClick={() => setTicketTarget(appt)}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-medium border border-[#2563EB]/50 bg-[#2563EB]/15 text-[#93C5FD] hover:bg-[#2563EB]/25 cursor-pointer"
+                >
+                  <Printer className="w-3 h-3" />
+                  <span>Tiquet</span>
                 </button>
               )}
               {appt.status !== 'cancelled' && (
@@ -674,6 +687,14 @@ export function AdminAppointmentsBoard({
             </div>
           </div>
         </div>
+      )}
+
+      {ticketTarget && (
+        <TicketPrintModal
+          studio={studio}
+          appointment={ticketTarget}
+          onClose={() => setTicketTarget(null)}
+        />
       )}
     </div>
   );

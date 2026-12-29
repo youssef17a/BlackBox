@@ -12,6 +12,8 @@ import type {
   Client,
   EmailTemplate,
   Holiday,
+  Receipt,
+  ReceiptSettings,
   Review,
   ScheduleDay,
   Service,
@@ -49,9 +51,31 @@ export interface DatabaseState {
   clients: Client[];
   appointments: Appointment[];
   reviews: Review[];
+  receiptSeq: number;
+  receiptSettings: ReceiptSettings;
+  receipts: Receipt[];
   smtp: StoredSmtpConfig;
   emailTemplates: EmailTemplate[];
   auditLog: AuditLogEntry[];
+}
+
+export function createDefaultReceiptSettings(studio?: Partial<StudioSettings>): ReceiptSettings {
+  return {
+    legalName: studio?.name || 'BlackBox Studio',
+    cif: '',
+    address: studio?.address || '',
+    city: studio?.city || '',
+    phone: studio?.phone || '',
+    email: studio?.email || 'boxstudio78@gmail.com',
+    website: studio?.website || 'https://blackboxstudio.es',
+    vatIncluded: true,
+    vatRate: 21,
+    ticketPrefix: 'T',
+    paperWidth: '80mm',
+    footerMessage: '¡Gracias por tu visita! Vuelve pronto.',
+    showLogo: true,
+    updatedAt: new Date().toISOString(),
+  };
 }
 
 function ensureDataDirs(): void {
@@ -647,6 +671,16 @@ function createInitialState(): DatabaseState {
     clients,
     appointments,
     reviews: [],
+    receiptSeq: 0,
+    receiptSettings: createDefaultReceiptSettings({
+      name: 'BlackBox Studio',
+      address: 'Carrer de Sant Carles, 12, Ciutat Vella',
+      city: '08003 Barcelona',
+      phone: '+34 930 000 000',
+      email: 'boxstudio78@gmail.com',
+      website: 'https://blackboxstudio.es',
+    }),
+    receipts: [],
     smtp: {
       enabled: false,
       host: 'smtp.gmail.com',
@@ -686,6 +720,15 @@ function loadStateSync(): DatabaseState {
     const parsed = JSON.parse(raw) as DatabaseState;
     if (!Array.isArray(parsed.reviews)) {
       parsed.reviews = [];
+    }
+    if (typeof parsed.receiptSeq !== 'number' || !Number.isFinite(parsed.receiptSeq)) {
+      parsed.receiptSeq = 0;
+    }
+    if (!parsed.receiptSettings || typeof parsed.receiptSettings !== 'object') {
+      parsed.receiptSettings = createDefaultReceiptSettings(parsed.studio);
+    }
+    if (!Array.isArray(parsed.receipts)) {
+      parsed.receipts = [];
     }
     cachedState = parsed;
     return cachedState;

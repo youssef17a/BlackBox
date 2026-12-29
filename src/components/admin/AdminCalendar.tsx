@@ -4,6 +4,7 @@ import {
   ChevronRight,
   Loader2,
   Plus,
+  Printer,
   X,
 } from 'lucide-react';
 import type {
@@ -28,6 +29,7 @@ import {
   getStartOfWeekISO,
   STATUS_META,
 } from '../../lib/format.ts';
+import { TicketPrintModal } from './TicketPrintModal.tsx';
 
 type CalendarView = 'day' | 'week' | 'month' | 'barber' | 'chair';
 
@@ -816,6 +818,7 @@ function EditAppointmentModal({
   const [sendEmail, setSendEmail] = useState(true);
   const [confirmCancel, setConfirmCancel] = useState(false);
   const [cancelReason, setCancelReason] = useState('');
+  const [showTicketModal, setShowTicketModal] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
 
@@ -903,6 +906,15 @@ function EditAppointmentModal({
               className="px-3 py-1.5 text-xs font-medium border border-[#52525B]/60 bg-[#52525B]/20 text-[#D4D4D8] hover:bg-[#52525B]/35 cursor-pointer"
             >
               No presentado
+            </button>
+            <button
+              type="button"
+              disabled={saving}
+              onClick={() => setShowTicketModal(true)}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium border border-[#2563EB]/50 bg-[#2563EB]/15 text-[#93C5FD] hover:bg-[#2563EB]/25 cursor-pointer"
+            >
+              <Printer className="w-3.5 h-3.5" />
+              <span>Imprimir tiquet</span>
             </button>
             <button
               type="button"
@@ -1101,6 +1113,14 @@ function EditAppointmentModal({
           </div>
         </form>
       </div>
+
+      {showTicketModal && (
+        <TicketPrintModal
+          studio={studio}
+          appointment={appointment}
+          onClose={() => setShowTicketModal(false)}
+        />
+      )}
     </div>
   );
 }

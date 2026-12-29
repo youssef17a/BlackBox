@@ -34,6 +34,55 @@ export interface BarberTranslation {
   bio?: string;
 }
 
+export type PaymentMethod = 'efectivo' | 'tarjeta' | 'bizum';
+
+export type ReceiptPaperWidth = '80mm' | '58mm';
+
+export interface ReceiptSettings {
+  legalName: string;
+  cif: string;
+  address: string;
+  city: string;
+  phone: string;
+  email: string;
+  website: string;
+  vatIncluded: boolean;
+  vatRate: number; // e.g. 21
+  ticketPrefix: string; // e.g. "T"
+  paperWidth: ReceiptPaperWidth;
+  footerMessage: string;
+  showLogo: boolean;
+  updatedAt?: string;
+}
+
+export interface ReceiptExtraItem {
+  id: string;
+  label: string;
+  quantity: number;
+  unitPriceCents: number;
+}
+
+export interface Receipt {
+  id: string;
+  ticketNumber: string; // e.g. T-2026-0001
+  appointmentId: string;
+  appointmentCode: string;
+  issuedAt: string; // ISO
+  barberName: string;
+  clientName: string;
+  paymentMethod: PaymentMethod;
+  items: ReceiptExtraItem[];
+  subtotalCents: number; // Base imponible
+  vatRate: number;
+  vatCents: number; // IVA
+  totalCents: number;
+  notes?: string;
+  issuedByName: string;
+  rectifiedAt?: string;
+  rectifiedByName?: string;
+  issuerSnapshot: ReceiptSettings;
+}
+
 export type SmtpSecurity = 'ssl' | 'starttls' | 'tls' | 'none';
 
 export type EmailTemplateKey =
