@@ -26,6 +26,7 @@ import {
   printThermalReceipt,
 } from '../../lib/printReceipt.ts';
 import { ThermalReceiptLogo } from './ThermalReceiptLogo.tsx';
+import { ThermalReviewQr } from './ThermalReviewQr.tsx';
 
 const QUICK_EXTRAS: Array<{ label: string; unitPriceCents: number }> = [
   { label: 'Cera mate', unitPriceCents: 1200 },
@@ -206,7 +207,7 @@ export function TicketPrintModal({
       setIssuedReceipt(saved);
       onIssued?.(saved);
       if (shouldPrint) {
-        printThermalReceipt(saved, studio.currencySymbol, studio.logoUrl);
+        printThermalReceipt(saved, studio.currencySymbol, studio.logoUrl, studio.mapsUrl);
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'No se pudo emitir el tiquet.');
@@ -283,7 +284,7 @@ export function TicketPrintModal({
                         key={rcp.id}
                         type="button"
                         onClick={() =>
-                          printThermalReceipt(rcp, studio.currencySymbol, studio.logoUrl)
+                          printThermalReceipt(rcp, studio.currencySymbol, studio.logoUrl, studio.mapsUrl)
                         }
                         className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] border border-[#2F2F3A] text-[#F4F3EF] hover:border-[#C8A97E] cursor-pointer"
                       >
@@ -591,6 +592,17 @@ export function TicketPrintModal({
                       {previewIssuer.footerMessage}
                     </div>
                   </>
+                )}
+                {previewIssuer?.website && (
+                  <div className="text-center text-[10px] mt-1">{previewIssuer.website}</div>
+                )}
+                {previewIssuer?.showReviewQr !== false && (
+                  <ThermalReviewQr
+                    url={previewIssuer?.reviewQrUrl}
+                    fallbackUrl={studio.mapsUrl}
+                    label={previewIssuer?.reviewQrLabel}
+                    compact={previewIssuer?.paperWidth === '58mm'}
+                  />
                 )}
               </div>
             </div>

@@ -1,5 +1,10 @@
+import QRCode from 'qrcode';
 import blackboxThermalLogo from '../assets/images/blackbox_studio_logo_black.png';
 import type { PaymentMethod, Receipt, ReceiptExtraItem } from '../types.ts';
+import {
+  DEFAULT_REVIEW_QR_LABEL,
+  resolveReviewQrUrl,
+} from '../components/admin/ThermalReviewQr.tsx';
 
 export const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = {
   efectivo: 'Efectivo',
@@ -71,6 +76,7 @@ export function buildThermalReceiptHtml(
   receipt: Receipt,
   currencySymbol = '€',
   logoUrl?: string,
+  reviewQrDataUrl?: string,
 ): string {
   const issuer = receipt.issuerSnapshot;
   const widthMm = issuer.paperWidth === '58mm' ? 58 : 80;
@@ -201,6 +207,33 @@ export function buildThermalReceiptHtml(
       font-size: ${widthMm === 58 ? '9.5px' : '10.5px'};
       white-space: pre-line;
     }
+    .qr-block {
+      margin-top: 2mm;
+      text-align: center;
+    }
+    .qr-title {
+      font-size: ${widthMm === 58 ? '9.5px' : '10.5px'};
+      font-weight: 700;
+      line-height: 1.3;
+      white-space: pre-line;
+    }
+    .qr-stars {
+      font-size: ${widthMm === 58 ? '11px' : '13px'};
+      letter-spacing: 0.18em;
+      line-height: 1;
+      margin: 1.6mm 0;
+    }
+    .qr-img {
+      display: block;
+      width: ${widthMm === 58 ? '28mm' : '32mm'};
+      height: ${widthMm === 58 ? '28mm' : '32mm'};
+      margin: 0 auto;
+      image-rendering: pixelated;
+    }
+    .qr-hint {
+      font-size: ${widthMm === 58 ? '8.5px' : '9.5px'};
+      margin-top: 1.2mm;
+    }
   </style>
 </head>
 <body>
@@ -295,6 +328,19 @@ export function buildThermalReceiptHtml(
         ? `<div class="center muted" style="margin-top:2mm;">${escapeHtml(issuer.website)}</div>`
         : ''
     }
+    ${
+      issuer.showReviewQr !== false && reviewQrDataUrl
+        ? `<div class="sep"></div>
+           <div class="qr-block">
+             <div class="qr-title">${escapeHtml(
+               (issuer.reviewQrLabel ?? DEFAULT_REVIEW_QR_LABEL).trim() || DEFAULT_REVIEW_QR_LABEL,
+             )}</div>
+             <div class="qr-stars">&#9733;&#9733;&#9733;&#9733;&#9733;</div>
+             <img src="${escapeHtml(reviewQrDataUrl)}" alt="QR Google Maps" class="qr-img" />
+             <div class="qr-hint">Escanea con tu cámara</div>
+           </div>`
+        : ''
+    }
   </div>
 </body>
 </html>`;
@@ -304,9 +350,14 @@ export function printThermalReceipt(
   receipt: Receipt,
   currencySymbol = '€',
   logoUrl?: string,
+  reviewFallbackUrl?: string,
 ): void {
-  const html = buildThermalReceiptHtml(receipt, currencySymbol, logoUrl);
-  const iframe = document.createElement('iframe');
+  const showReviewQr = receipt.issuerSnapshot.showReviewQr !== false;
+  const qrUrl = resolveReviewQrUrl(receipt.issuerSnapshot.reviewQrUrl, reviewFallbackUrl);
+
+  const openAndPrint = (reviewQrDataUrl?: string) => {
+    const html = buildThermalReceiptHtml(receipt, currencySymbol, logoUrl, reviewQrDataUrl);
+    const iframe = document.createElement('iframe');
   iframe.setAttribute('aria-hidden', 'true');
   iframe.style.position = 'fixed';
   iframe.style.right = '0';
@@ -360,9 +411,24 @@ export function printThermalReceipt(
     window.setTimeout(triggerPrint, 1200);
   };
 
-  if (iframe.contentWindow?.document.readyState === 'complete') {
-    waitForImagesAndPrint();
-  } else {
-    iframe.onload = waitForImagesAndPrint;
+    if (iframe.contentWindow?.document.readyState === 'complete') {
+      waitForImagesAndPrint();
+    } else {
+      iframe.onload = waitForImagesAndPrint;
+    }
+  };
+
+  if (!showReviewQr) {
+    openAndPrint(undefined);
+    return;
   }
+
+  QRCode.toDataURL(qrUrl, {
+    width: 320,
+    margin: 2,
+    errorCorrectionLevel: 'M',
+    color: { dark: '#000000', light: '#FFFFFF' },
+  })
+    .then((dataUrl) => openAndPrint(dataUrl))
+    .catch(() => openAndPrint(undefined));
 }

@@ -74,6 +74,9 @@ export function createDefaultReceiptSettings(studio?: Partial<StudioSettings>): 
     paperWidth: '80mm',
     footerMessage: '¡Gracias por tu visita! Vuelve pronto.',
     showLogo: true,
+    showReviewQr: true,
+    reviewQrLabel: '¿Te gustó nuestro servicio?\nDéjanos tu valoración en Google Maps',
+    reviewQrUrl: studio?.mapsUrl || 'https://maps.app.goo.gl/ojsTi8Khqo4fHnWv9',
     updatedAt: new Date().toISOString(),
   };
 }
@@ -726,6 +729,18 @@ function loadStateSync(): DatabaseState {
     }
     if (!parsed.receiptSettings || typeof parsed.receiptSettings !== 'object') {
       parsed.receiptSettings = createDefaultReceiptSettings(parsed.studio);
+    } else {
+      if (typeof parsed.receiptSettings.showReviewQr !== 'boolean') {
+        parsed.receiptSettings.showReviewQr = true;
+      }
+      if (typeof parsed.receiptSettings.reviewQrLabel !== 'string') {
+        parsed.receiptSettings.reviewQrLabel =
+          '¿Te gustó nuestro servicio?\nDéjanos tu valoración en Google Maps';
+      }
+      if (typeof parsed.receiptSettings.reviewQrUrl !== 'string') {
+        parsed.receiptSettings.reviewQrUrl =
+          parsed.studio?.mapsUrl || 'https://maps.app.goo.gl/ojsTi8Khqo4fHnWv9';
+      }
     }
     if (!Array.isArray(parsed.receipts)) {
       parsed.receipts = [];

@@ -133,6 +133,13 @@ const receiptSettingsSchema = z.object({
   paperWidth: z.enum(['80mm', '58mm']).default('80mm'),
   footerMessage: z.string().trim().max(400).default(''),
   showLogo: z.boolean().default(true),
+  showReviewQr: z.boolean().default(true),
+  reviewQrLabel: z
+    .string()
+    .trim()
+    .max(220)
+    .default('¿Te gustó nuestro servicio?\nDéjanos tu valoración en Google Maps'),
+  reviewQrUrl: z.string().trim().max(500).default(''),
 });
 
 const receiptItemSchema = z.object({
@@ -3271,6 +3278,7 @@ async function startServer(): Promise<void> {
       const settings = await mutateDb((state) => {
         const next: ReceiptSettings = {
           ...parsed.data,
+          reviewQrUrl: sanitizeExternalUrl(parsed.data.reviewQrUrl),
           ticketPrefix: parsed.data.ticketPrefix.toUpperCase(),
           updatedAt: new Date().toISOString(),
         };

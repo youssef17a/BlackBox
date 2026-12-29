@@ -22,6 +22,10 @@ import {
 } from '../../lib/printReceipt.ts';
 import { TicketPrintModal } from './TicketPrintModal.tsx';
 import { ThermalReceiptLogo } from './ThermalReceiptLogo.tsx';
+import {
+  DEFAULT_REVIEW_QR_LABEL,
+  ThermalReviewQr,
+} from './ThermalReviewQr.tsx';
 
 interface AdminReceiptsProps {
   studio: StudioSettings;
@@ -108,7 +112,7 @@ export function AdminReceipts({ studio }: AdminReceiptsProps) {
       issuedByName: 'Super Admin',
       issuerSnapshot: settings,
     };
-    printThermalReceipt(sampleReceipt, studio.currencySymbol, studio.logoUrl);
+    printThermalReceipt(sampleReceipt, studio.currencySymbol, studio.logoUrl, studio.mapsUrl);
   }
 
   const filteredReceipts = useMemo(() => {
@@ -339,6 +343,52 @@ export function AdminReceipts({ studio }: AdminReceiptsProps) {
               />
             </div>
 
+            <div className="pt-3 border-t border-[#272730] space-y-3">
+              <label className="flex items-center gap-2 text-xs text-[#F4F3EF] cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={settings.showReviewQr !== false}
+                  onChange={(e) => setSettings({ ...settings, showReviewQr: e.target.checked })}
+                  className="accent-[#C8A97E]"
+                />
+                <span>Mostrar código QR de valoración en Google Maps al final del tiquet</span>
+              </label>
+
+              {settings.showReviewQr !== false && (
+                <div className="grid grid-cols-1 gap-3 pl-6">
+                  <div>
+                    <label className="block text-xs text-[#9A98A3] mb-1">
+                      Texto sobre el QR
+                    </label>
+                    <textarea
+                      rows={2}
+                      value={settings.reviewQrLabel ?? DEFAULT_REVIEW_QR_LABEL}
+                      onChange={(e) =>
+                        setSettings({ ...settings, reviewQrLabel: e.target.value })
+                      }
+                      placeholder={DEFAULT_REVIEW_QR_LABEL}
+                      className="w-full bg-[#0E0E10] border border-[#2F2F3A] px-3 py-2 text-sm text-[#F4F3EF]"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs text-[#9A98A3] mb-1">
+                      Enlace de Google Maps para el QR
+                    </label>
+                    <input
+                      type="url"
+                      value={settings.reviewQrUrl || ''}
+                      onChange={(e) => setSettings({ ...settings, reviewQrUrl: e.target.value })}
+                      placeholder={studio.mapsUrl || 'https://maps.app.goo.gl/...'}
+                      className="w-full bg-[#0E0E10] border border-[#2F2F3A] px-3 py-2 text-sm text-[#F4F3EF]"
+                    />
+                    <p className="mt-1 text-[11px] text-[#7D7B88]">
+                      Si lo dejas vacío, se usa automáticamente el enlace de Google Maps guardado en Ajustes del estudio.
+                    </p>
+                  </div>
+                </div>
+              )}
+            </div>
+
             <div className="pt-2 flex justify-end">
               <button
                 type="submit"
@@ -454,6 +504,14 @@ export function AdminReceipts({ studio }: AdminReceiptsProps) {
               {settings.website && (
                 <div className="text-center text-[10px] mt-1">{settings.website}</div>
               )}
+              {settings.showReviewQr !== false && (
+                <ThermalReviewQr
+                  url={settings.reviewQrUrl}
+                  fallbackUrl={studio.mapsUrl}
+                  label={settings.reviewQrLabel}
+                  compact={settings.paperWidth === '58mm'}
+                />
+              )}
             </div>
           </div>
         </div>
@@ -510,7 +568,9 @@ export function AdminReceipts({ studio }: AdminReceiptsProps) {
                   <div className="flex items-center gap-2 shrink-0">
                     <button
                       type="button"
-                      onClick={() => printThermalReceipt(rcp, studio.currencySymbol, studio.logoUrl)}
+                      onClick={() =>
+                        printThermalReceipt(rcp, studio.currencySymbol, studio.logoUrl, studio.mapsUrl)
+                      }
                       className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs text-[#F4F3EF] border border-[#2F2F3A] hover:border-[#C8A97E] cursor-pointer"
                     >
                       <Printer className="w-3.5 h-3.5" />

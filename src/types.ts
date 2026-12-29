@@ -52,6 +52,9 @@ export interface ReceiptSettings {
   paperWidth: ReceiptPaperWidth;
   footerMessage: string;
   showLogo: boolean;
+  showReviewQr?: boolean;
+  reviewQrLabel?: string;
+  reviewQrUrl?: string;
   updatedAt?: string;
 }
 
