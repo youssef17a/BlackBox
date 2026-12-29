@@ -11,6 +11,29 @@ export type ReviewSource = 'google' | 'web';
 
 export type ReviewStatus = 'published' | 'pending' | 'hidden';
 
+export type TranslationLocale = 'ca' | 'en' | 'fr' | 'it' | 'de' | 'ar';
+
+export interface StudioTranslation {
+  tagline?: string;
+  description?: string;
+  cancellationPolicy?: string;
+}
+
+export interface CategoryTranslation {
+  name?: string;
+  description?: string;
+}
+
+export interface ServiceTranslation {
+  name?: string;
+  description?: string;
+}
+
+export interface BarberTranslation {
+  specialty?: string;
+  bio?: string;
+}
+
 export type SmtpSecurity = 'ssl' | 'starttls' | 'tls' | 'none';
 
 export type EmailTemplateKey =
@@ -56,6 +79,7 @@ export interface StudioSettings {
   cancellationPolicy: string;
   timezone: string;
   schedule: ScheduleDay[];
+  translations?: Partial<Record<TranslationLocale, StudioTranslation>>;
 }
 
 export interface Category {
@@ -64,6 +88,7 @@ export interface Category {
   description: string;
   sortOrder: number;
   active: boolean;
+  translations?: Partial<Record<TranslationLocale, CategoryTranslation>>;
 }
 
 export interface ServiceImage {
@@ -88,6 +113,7 @@ export interface Service {
   active: boolean;
   sortOrder: number;
   images: ServiceImage[];
+  translations?: Partial<Record<TranslationLocale, ServiceTranslation>>;
   createdAt: string;
   updatedAt: string;
 }
@@ -114,6 +140,7 @@ export interface Barber {
   sortOrder: number;
   useCustomSchedule: boolean;
   schedule: ScheduleDay[];
+  translations?: Partial<Record<TranslationLocale, BarberTranslation>>;
 }
 
 export interface Holiday {

@@ -117,6 +117,71 @@ function sortReviewsNewestFirst(reviews: Review[]): Review[] {
   });
 }
 
+const translationLocaleKeys = ['ca', 'en', 'fr', 'it', 'de', 'ar'] as const;
+
+function buildTranslationMapSchema<T extends z.ZodTypeAny>(entrySchema: T) {
+  return z
+    .object({
+      ca: entrySchema.optional(),
+      en: entrySchema.optional(),
+      fr: entrySchema.optional(),
+      it: entrySchema.optional(),
+      de: entrySchema.optional(),
+      ar: entrySchema.optional(),
+    })
+    .optional();
+}
+
+const studioTranslationsSchema = buildTranslationMapSchema(
+  z.object({
+    tagline: z.string().trim().max(200).optional(),
+    description: z.string().trim().max(1000).optional(),
+    cancellationPolicy: z.string().trim().max(800).optional(),
+  }),
+);
+
+const categoryTranslationsSchema = buildTranslationMapSchema(
+  z.object({
+    name: z.string().trim().max(100).optional(),
+    description: z.string().trim().max(400).optional(),
+  }),
+);
+
+const serviceTranslationsSchema = buildTranslationMapSchema(
+  z.object({
+    name: z.string().trim().max(120).optional(),
+    description: z.string().trim().max(2000).optional(),
+  }),
+);
+
+const barberTranslationsSchema = buildTranslationMapSchema(
+  z.object({
+    specialty: z.string().trim().max(160).optional(),
+    bio: z.string().trim().max(800).optional(),
+  }),
+);
+
+function sanitizeTranslations<T extends Record<string, string | undefined>>(
+  input?: Partial<Record<(typeof translationLocaleKeys)[number], T>>,
+): Partial<Record<(typeof translationLocaleKeys)[number], T>> | undefined {
+  if (!input) return undefined;
+  const result: Partial<Record<(typeof translationLocaleKeys)[number], T>> = {};
+  for (const loc of translationLocaleKeys) {
+    const entry = input[loc];
+    if (!entry) continue;
+    const clean: Record<string, string> = {};
+    for (const [key, value] of Object.entries(entry)) {
+      if (typeof value === 'string' && value.trim()) {
+        clean[key] = value.trim();
+      }
+    }
+    if (Object.keys(clean).length > 0) {
+      result[loc] = clean as T;
+    }
+  }
+  return Object.keys(result).length > 0 ? result : undefined;
+}
+
 const scheduleDaySchema = z.object({
   dayOfWeek: z.number().int().min(0).max(6),
   enabled: z.boolean(),
@@ -1453,6 +1518,7 @@ async function startServer(): Promise<void> {
         cancellationPolicy: z.string().trim().max(800).default(''),
         timezone: z.string().trim().max(80).default('Europe/Madrid'),
         schedule: z.array(scheduleDaySchema).min(7).max(7),
+        translations: studioTranslationsSchema,
       });
       const parsed = schema.safeParse(req.body);
       if (!parsed.success) {
@@ -1467,6 +1533,10 @@ async function startServer(): Promise<void> {
           logoUrl: sanitizeImageUrl(parsed.data.logoUrl),
           heroImageUrl: sanitizeImageUrl(parsed.data.heroImageUrl) || state.studio.heroImageUrl,
           schedule: normalizeScheduleDays(parsed.data.schedule as ScheduleDay[]),
+          translations:
+            parsed.data.translations !== undefined
+              ? sanitizeTranslations(parsed.data.translations)
+              : state.studio.translations,
         };
         appendAudit(state, {
           ...getActor(req),
@@ -1505,6 +1575,7 @@ async function startServer(): Promise<void> {
         description: z.string().trim().max(400).default(''),
         sortOrder: z.number().int().default(0),
         active: z.boolean().default(true),
+        translations: categoryTranslationsSchema,
       });
       const parsed = schema.safeParse(req.body);
       if (!parsed.success) {
@@ -1515,6 +1586,7 @@ async function startServer(): Promise<void> {
         const created: Category = {
           id: `cat-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`,
           ...parsed.data,
+          translations: sanitizeTranslations(parsed.data.translations),
         };
         state.categories.push(created);
         appendAudit(state, {
@@ -1540,6 +1612,7 @@ async function startServer(): Promise<void> {
         description: z.string().trim().max(400).default(''),
         sortOrder: z.number().int().default(0),
         active: z.boolean().default(true),
+        translations: categoryTranslationsSchema,
       });
       const parsed = schema.safeParse(req.body);
       if (!parsed.success) {
@@ -1549,7 +1622,12 @@ async function startServer(): Promise<void> {
       const category = await mutateDb((state) => {
         const found = state.categories.find((c) => c.id === req.params.id);
         if (!found) return null;
-        Object.assign(found, parsed.data);
+        Object.assign(found, parsed.data, {
+          translations:
+            parsed.data.translations !== undefined
+              ? sanitizeTranslations(parsed.data.translations)
+              : found.translations,
+        });
         appendAudit(state, {
           ...getActor(req),
           action: 'CATEGORY_UPDATED',
@@ -1617,6 +1695,7 @@ async function startServer(): Promise<void> {
     active: z.boolean().default(true),
     sortOrder: z.number().int().default(0),
     images: z.array(serviceImageSchema).default([]),
+    translations: serviceTranslationsSchema,
   });
 
   function normalizeServiceImages(images: ServiceImage[]): ServiceImage[] {
@@ -1661,6 +1740,7 @@ async function startServer(): Promise<void> {
           id: `srv-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`,
           ...parsed.data,
           images: normalizeServiceImages(parsed.data.images),
+          translations: sanitizeTranslations(parsed.data.translations),
           createdAt: now,
           updatedAt: now,
         };
@@ -1707,6 +1787,10 @@ async function startServer(): Promise<void> {
 
         Object.assign(found, parsed.data, {
           images: nextImages,
+          translations:
+            parsed.data.translations !== undefined
+              ? sanitizeTranslations(parsed.data.translations)
+              : found.translations,
           updatedAt: new Date().toISOString(),
         });
         appendAudit(state, {
@@ -1882,6 +1966,7 @@ async function startServer(): Promise<void> {
     sortOrder: z.number().int().default(0),
     useCustomSchedule: z.boolean().default(false),
     schedule: z.array(scheduleDaySchema).default([]),
+    translations: barberTranslationsSchema,
   });
 
   app.get(
@@ -1910,6 +1995,7 @@ async function startServer(): Promise<void> {
           id: `barber-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`,
           ...parsed.data,
           avatarUrl: sanitizeImageUrl(parsed.data.avatarUrl),
+          translations: sanitizeTranslations(parsed.data.translations),
           schedule:
             parsed.data.schedule.length === 7
               ? normalizeScheduleDays(parsed.data.schedule as ScheduleDay[])
@@ -1944,6 +2030,10 @@ async function startServer(): Promise<void> {
         if (!found) return null;
         Object.assign(found, parsed.data, {
           avatarUrl: sanitizeImageUrl(parsed.data.avatarUrl),
+          translations:
+            parsed.data.translations !== undefined
+              ? sanitizeTranslations(parsed.data.translations)
+              : found.translations,
           schedule:
             parsed.data.schedule.length === 7
               ? normalizeScheduleDays(parsed.data.schedule as ScheduleDay[])

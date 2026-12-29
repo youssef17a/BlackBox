@@ -1,9 +1,18 @@
 import { useEffect, useState } from 'react';
 import { Clock, ImagePlus, Loader2, Pencil, Plus, Trash2, X } from 'lucide-react';
-import type { Barber, Chair, Holiday, ScheduleDay, StudioSettings } from '../../types.ts';
+import type {
+  Barber,
+  BarberTranslation,
+  Chair,
+  Holiday,
+  ScheduleDay,
+  StudioSettings,
+  TranslationLocale,
+} from '../../types.ts';
 import { apiFetch, uploadImageFile } from '../../lib/api.ts';
 import { DAY_NAMES_ES, DAY_ORDER, formatDayShiftsSummary } from '../../lib/format.ts';
 import { ShiftScheduleEditor } from './ShiftScheduleEditor.tsx';
+import { TranslationsEditor } from './TranslationsEditor.tsx';
 
 interface AdminTeamProps {
   studio: StudioSettings;
@@ -562,6 +571,9 @@ function BarberModal({
   const [schedule, setSchedule] = useState<ScheduleDay[]>(
     barber?.schedule?.length === 7 ? barber.schedule : studioSchedule.map((d) => ({ ...d })),
   );
+  const [translations, setTranslations] = useState<
+    Partial<Record<TranslationLocale, BarberTranslation>>
+  >(barber?.translations || {});
   const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -597,6 +609,7 @@ function BarberModal({
         sortOrder: barber?.sortOrder ?? defaultOrder,
         useCustomSchedule,
         schedule,
+        translations,
       };
       if (barber) {
         await apiFetch(`/api/admin/barbers/${barber.id}`, {
@@ -659,6 +672,16 @@ function BarberModal({
           </div>
 
           <textarea rows={2} placeholder="Biografía breve" value={bio} onChange={(e) => setBio(e.target.value)} className="w-full bg-[#0E0E10] border border-[#2F2F3A] px-3 py-2 text-sm text-[#F4F3EF]" />
+
+          <TranslationsEditor
+            title="Traducciones del perfil (CA, EN, FR, IT, DE, AR)"
+            value={translations}
+            onChange={setTranslations}
+            fields={[
+              { key: 'specialty', label: 'Especialidad' },
+              { key: 'bio', label: 'Biografía breve', multiline: true, rows: 2 },
+            ]}
+          />
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>

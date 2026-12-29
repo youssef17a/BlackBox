@@ -11,9 +11,12 @@ import {
 import type {
   Barber,
   Category,
+  CategoryTranslation,
   Service,
   ServiceImage,
+  ServiceTranslation,
   StudioSettings,
+  TranslationLocale,
 } from '../../types.ts';
 import { apiFetch, uploadImageFile } from '../../lib/api.ts';
 import {
@@ -23,6 +26,7 @@ import {
   getPrimaryServiceImage,
 } from '../../lib/format.ts';
 import { ImageWithFallback } from '../ui/ImageWithFallback.tsx';
+import { TranslationsEditor } from './TranslationsEditor.tsx';
 
 interface AdminServicesProps {
   studio: StudioSettings;
@@ -46,6 +50,10 @@ export function AdminServices({
   const [catName, setCatName] = useState('');
   const [catDesc, setCatDesc] = useState('');
   const [catOrder, setCatOrder] = useState(categories.length + 1);
+  const [catTranslations, setCatTranslations] = useState<
+    Partial<Record<TranslationLocale, CategoryTranslation>>
+  >({});
+  const [editingCategory, setEditingCategory] = useState<Category | null>(null);
   const [savingCat, setSavingCat] = useState(false);
   const [feedback, setFeedback] = useState('');
 
@@ -86,10 +94,12 @@ export function AdminServices({
           description: catDesc,
           sortOrder: Number(catOrder) || 0,
           active: true,
+          translations: catTranslations,
         }),
       });
       setCatName('');
       setCatDesc('');
+      setCatTranslations({});
       await onRefresh();
     } catch (err) {
       setFeedback(err instanceof Error ? err.message : 'Error creando categoría.');
@@ -283,6 +293,15 @@ export function AdminServices({
                 placeholder="Orden"
                 className="w-full bg-[#0E0E10] border border-[#2F2F3A] px-3 py-2 text-sm text-[#F4F3EF] font-mono"
               />
+              <TranslationsEditor
+                title="Traducciones de la categoría (opcional)"
+                value={catTranslations}
+                onChange={setCatTranslations}
+                fields={[
+                  { key: 'name', label: 'Nombre' },
+                  { key: 'description', label: 'Descripción', multiline: true, rows: 2 },
+                ]}
+              />
               <button
                 type="submit"
                 disabled={savingCat}
@@ -302,18 +321,39 @@ export function AdminServices({
                   </div>
                   <div className="text-xs text-[#9A98A3] mt-0.5">{cat.description}</div>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => handleDeleteCategory(cat.id)}
-                  className="p-1.5 text-[#9A98A3] hover:text-[#F09A9A] cursor-pointer"
-                  title="Eliminar categoría"
-                >
-                  <Trash2 className="w-4 h-4" />
-                </button>
+                <div className="flex items-center gap-1 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => setEditingCategory(cat)}
+                    className="p-1.5 text-[#9A98A3] hover:text-[#C8A97E] cursor-pointer"
+                    title="Editar categoría y traducciones"
+                  >
+                    <Pencil className="w-4 h-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteCategory(cat.id)}
+                    className="p-1.5 text-[#9A98A3] hover:text-[#F09A9A] cursor-pointer"
+                    title="Eliminar categoría"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                </div>
               </div>
             ))}
           </div>
         </div>
+      )}
+
+      {editingCategory && (
+        <CategoryEditorModal
+          category={editingCategory}
+          onClose={() => setEditingCategory(null)}
+          onSaved={async () => {
+            setEditingCategory(null);
+            await onRefresh();
+          }}
+        />
       )}
 
       {creatingService && (
@@ -368,6 +408,9 @@ function ServiceEditorModal({
   const [active, setActive] = useState(service?.active ?? true);
   const [sortOrder, setSortOrder] = useState(service?.sortOrder ?? defaultOrder);
   const [images, setImages] = useState<ServiceImage[]>(service?.images || []);
+  const [translations, setTranslations] = useState<
+    Partial<Record<TranslationLocale, ServiceTranslation>>
+  >(service?.translations || {});
   const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -443,6 +486,7 @@ function ServiceEditorModal({
         active,
         sortOrder: Number(sortOrder) || 0,
         images,
+        translations,
       };
       if (service) {
         await apiFetch(`/api/admin/services/${service.id}`, {
@@ -518,6 +562,16 @@ function ServiceEditorModal({
               className="w-full bg-[#0E0E10] border border-[#2F2F3A] px-3 py-2 text-sm text-[#F4F3EF]"
             />
           </div>
+
+          <TranslationsEditor
+            title="Traducciones del servicio (CA, EN, FR, IT, DE, AR)"
+            value={translations}
+            onChange={setTranslations}
+            fields={[
+              { key: 'name', label: 'Nombre del servicio' },
+              { key: 'description', label: 'Descripción', multiline: true, rows: 3 },
+            ]}
+          />
 
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
             <div>
@@ -678,6 +732,113 @@ function ServiceEditorModal({
             >
               {saving && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
               <span>Guardar servicio</span>
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+function CategoryEditorModal({
+  category,
+  onClose,
+  onSaved,
+}: {
+  category: Category;
+  onClose: () => void;
+  onSaved: () => void;
+}) {
+  const [name, setName] = useState(category.name);
+  const [description, setDescription] = useState(category.description);
+  const [sortOrder, setSortOrder] = useState(category.sortOrder);
+  const [translations, setTranslations] = useState<
+    Partial<Record<TranslationLocale, CategoryTranslation>>
+  >(category.translations || {});
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setSaving(true);
+    setError('');
+    try {
+      await apiFetch(`/api/admin/categories/${category.id}`, {
+        method: 'PUT',
+        body: JSON.stringify({
+          name,
+          description,
+          sortOrder: Number(sortOrder) || 0,
+          active: category.active,
+          translations,
+        }),
+      });
+      onSaved();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Error guardando la categoría.');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 overflow-y-auto">
+      <div className="w-full max-w-lg bg-[#151519] border border-[#2F2F3A] my-auto">
+        <div className="px-6 py-4 border-b border-[#272730] flex items-center justify-between">
+          <h3 className="font-display text-2xl font-semibold text-[#F4F3EF]">
+            Editar categoría
+          </h3>
+          <button type="button" onClick={onClose} className="text-[#9A98A3] hover:text-[#F4F3EF] cursor-pointer">
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        <form onSubmit={handleSubmit} className="p-6 space-y-4">
+          {error && (
+            <div className="p-3 border border-[#DC2626]/45 bg-[#DC2626]/10 text-xs text-[#F09A9A]">
+              {error}
+            </div>
+          )}
+          <input
+            required
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            placeholder="Nombre de categoría"
+            className="w-full bg-[#0E0E10] border border-[#2F2F3A] px-3 py-2 text-sm text-[#F4F3EF]"
+          />
+          <textarea
+            rows={2}
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+            placeholder="Descripción breve"
+            className="w-full bg-[#0E0E10] border border-[#2F2F3A] px-3 py-2 text-sm text-[#F4F3EF]"
+          />
+          <input
+            type="number"
+            value={sortOrder}
+            onChange={(e) => setSortOrder(Number(e.target.value))}
+            className="w-full bg-[#0E0E10] border border-[#2F2F3A] px-3 py-2 text-sm text-[#F4F3EF] font-mono"
+          />
+          <TranslationsEditor
+            title="Traducciones de la categoría (CA, EN, FR, IT, DE, AR)"
+            value={translations}
+            onChange={setTranslations}
+            fields={[
+              { key: 'name', label: 'Nombre' },
+              { key: 'description', label: 'Descripción', multiline: true, rows: 2 },
+            ]}
+          />
+          <div className="pt-3 border-t border-[#272730] flex justify-end gap-3">
+            <button type="button" onClick={onClose} className="px-4 py-2 text-xs text-[#A9A7B2] cursor-pointer">
+              Cancelar
+            </button>
+            <button
+              type="submit"
+              disabled={saving}
+              className="inline-flex items-center gap-2 px-5 py-2 text-xs font-semibold text-[#0E0E10] bg-[#C8A97E] hover:bg-[#D6BC96] cursor-pointer"
+            >
+              {saving && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+              <span>Guardar categoría</span>
             </button>
           </div>
         </form>

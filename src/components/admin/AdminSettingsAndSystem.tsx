@@ -25,6 +25,7 @@ import type {
 import { apiFetch, downloadAuthenticatedFile, uploadImageFile } from '../../lib/api.ts';
 import { formatFileSize, ROLE_LABELS } from '../../lib/format.ts';
 import { BrandLogo } from '../ui/BrandLogo.tsx';
+import { TranslationsEditor } from './TranslationsEditor.tsx';
 
 export function AdminStudioSettings({
   studio,
@@ -229,6 +230,17 @@ export function AdminStudioSettings({
           <label className="block text-xs text-[#9A98A3] mb-1">Política de cancelación</label>
           <textarea rows={2} value={form.cancellationPolicy} onChange={(e) => setForm({ ...form, cancellationPolicy: e.target.value })} className="w-full bg-[#0E0E10] border border-[#2F2F3A] px-3 py-2 text-sm text-[#F4F3EF]" />
         </div>
+
+        <TranslationsEditor
+          title="Traducciones del estudio (CA, EN, FR, IT, DE, AR)"
+          value={form.translations}
+          onChange={(translations) => setForm((prev) => ({ ...prev, translations }))}
+          fields={[
+            { key: 'tagline', label: 'Lema principal' },
+            { key: 'description', label: 'Descripción pública', multiline: true, rows: 2 },
+            { key: 'cancellationPolicy', label: 'Política de cancelación', multiline: true, rows: 2 },
+          ]}
+        />
 
         <div className="pt-2 flex justify-end">
           <button type="submit" disabled={saving} className="inline-flex items-center gap-2 px-5 py-2.5 text-xs font-semibold text-[#0E0E10] bg-[#C8A97E] hover:bg-[#D6BC96] cursor-pointer">

@@ -24,7 +24,10 @@ import {
 import {
   formatDurationLocalized,
   getLocaleMeta,
+  getLocalizedBarberBio,
+  getLocalizedBarberSpecialty,
   getLocalizedCategoryName,
+  getLocalizedServiceDescription,
   getLocalizedServiceName,
   getLocalizedStudioCopy,
   TRANSLATIONS,
@@ -500,7 +503,7 @@ export function PublicView({
                         </h3>
 
                         <p className="mt-2.5 text-sm leading-relaxed text-[#A9A7B2] line-clamp-3 flex-1">
-                          {service.description}
+                          {getLocalizedServiceDescription(service, locale)}
                         </p>
 
                         <div className="mt-6 pt-4 border-t border-[#272730] flex items-center justify-between gap-4">
@@ -565,10 +568,10 @@ export function PublicView({
                       {barber.name}
                     </h3>
                     <p className="hidden md:block mt-1 text-xs text-[#C8A97E]">
-                      {barber.specialty}
+                      {getLocalizedBarberSpecialty(barber, locale)}
                     </p>
                     <p className="hidden md:block mt-3 text-xs leading-relaxed text-[#9A98A3]">
-                      {barber.bio}
+                      {getLocalizedBarberBio(barber, locale)}
                     </p>
                   </div>
 

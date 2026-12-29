@@ -1,4 +1,4 @@
-import type { Category, Service, StudioSettings } from '../types.ts';
+import type { Barber, Category, Service, StudioSettings } from '../types.ts';
 
 export type SupportedLocale = 'es' | 'fr' | 'en' | 'it' | 'ar' | 'ca' | 'de';
 
@@ -1292,14 +1292,360 @@ const SERVICE_NAME_TRANSLATIONS: Record<string, Partial<Record<SupportedLocale, 
   },
 };
 
+const DEFAULT_SERVICE_NAMES: Record<string, string> = {
+  'srv-corte-clasico': 'Corte clásico',
+  'srv-skin-fade': 'Skin Fade',
+  'srv-low-fade': 'Low Fade',
+  'srv-fade': 'Fade',
+  'srv-mid-fade': 'Mid Fade',
+  'srv-high-fade': 'High Fade',
+  'srv-corte-tijera': 'Corte con tijera',
+  'srv-corte-infantil': 'Corte infantil',
+  'srv-arreglo-barba': 'Arreglo de barba',
+  'srv-afeitado-clasico': 'Afeitado clásico',
+  'srv-corte-barba': 'Corte + barba',
+  'srv-lavado-peinado': 'Lavado y peinado',
+};
+
+const DEFAULT_CATEGORY_NAMES: Record<string, string> = {
+  'cat-cortes': 'Cortes y degradados',
+  'cat-barba': 'Barba y afeitado',
+  'cat-combinados': 'Rituales combinados',
+};
+
+const SERVICE_DESCRIPTION_TRANSLATIONS: Record<
+  string,
+  { source: string; values: Partial<Record<SupportedLocale, string>> }
+> = {
+  'srv-corte-clasico': {
+    source:
+      'Corte atemporal ejecutado con técnica limpia de tijera y máquina, acabado con contorno definido y peinado con producto mate.',
+    values: {
+      ca: 'Tall atemporal executat amb tècnica neta de tisora i màquina, acabat amb contorn definit i pentinat amb producte mat.',
+      en: 'Timeless cut executed with clean scissor and clipper technique, finished with crisp outlines and matte styling.',
+      fr: 'Coupe intemporelle réalisée avec une technique nette aux ciseaux et à la tondeuse, finitions précises et coiffage mat.',
+      it: 'Taglio senza tempo eseguito con tecnica pulita a forbice e macchinetta, rifinito con contorni definiti e styling opaco.',
+      de: 'Zeitloser Schnitt mit sauberer Scheren- und Maschinentechnik, präzisen Konturen und mattem Styling.',
+      ar: 'قصة كلاسيكية خالدة منفذة بتقنية نظيفة بالمقص والماكينة مع تحديد دقيق وتصفيف غير لامع.',
+    },
+  },
+  'srv-skin-fade': {
+    source:
+      'Degradado apurado a navaja y shaver con transición progresiva sin marcas, diseñado según la estructura ósea del cráneo.',
+    values: {
+      ca: 'Degradat apurat a navalla i shaver amb transició progressiva sense marques, dissenyat segons l’estructura òssia del crani.',
+      en: 'Close razor and shaver fade with a seamless progressive transition tailored to your head shape.',
+      fr: 'Dégradé rasé au rasoir et shaver avec transition progressive sans démarcation, adapté à votre morphologie.',
+      it: 'Sfumatura a rasoio e shaver con transizione progressiva senza stacchi, studiata sulla forma del cranio.',
+      de: 'Hautenger Übergang mit Messer und Shaver, nahtlos verblendet und an deine Kopfform angepasst.',
+      ar: 'تدريج قريب جداً بالموس وماكينة الحلاقة مع انتقال متدرج سلس مصمم حسب شكل الرأس.',
+    },
+  },
+  'srv-low-fade': {
+    source:
+      'Degradado bajo alrededor de patillas y nuca que conserva mayor densidad lateral y ofrece un crecimiento muy equilibrado.',
+    values: {
+      ca: 'Degradat baix al voltant de patilles i clatell que conserva més densitat lateral i ofereix un creixement molt equilibrat.',
+      en: 'Low fade around the temples and nape that keeps fuller side density and grows out cleanly.',
+      fr: 'Dégradé bas autour des tempes et de la nuque qui conserve du volume sur les côtés et repousse proprement.',
+      it: 'Sfumatura bassa intorno a basette e nuca che mantiene più pienezza sui lati e cresce in modo armonioso.',
+      de: 'Tiefer Fade um Schläfen und Nacken, der mehr Fülle an den Seiten erhält und gleichmäßig nachwächst.',
+      ar: 'تدريج منخفض حول السوالف ومؤخرة الرأس يحافظ على كثافة جانبية متوازنة عند النمو.',
+    },
+  },
+  'srv-fade': {
+    source:
+      'Degradado versátil calibrado con peines de precisión para un resultado limpio, moderno y de fácil mantenimiento diario.',
+    values: {
+      ca: 'Degradat versàtil calibrat amb pintes de precisió per a un resultat net, modern i de fàcil manteniment diari.',
+      en: 'Versatile fade calibrated with precision guards for a clean, modern look that is easy to maintain.',
+      fr: 'Dégradé polyvalent calibré avec précision pour un rendu net, moderne et facile à entretenir au quotidien.',
+      it: 'Sfumatura versatile calibrata con precisione per un look pulito, moderno e facile da mantenere ogni giorno.',
+      de: 'Vielseitiger Fade mit präzisen Aufsätzen für einen sauberen, modernen und pflegeleichten Look.',
+      ar: 'تدريج متعدد الاستخدامات بدقة عالية لمظهر نظيف وعصري وسهل العناية اليومية.',
+    },
+  },
+  'srv-mid-fade': {
+    source:
+      'Degradado a media altura que equilibra contraste lateral con volumen superior texturizado.',
+    values: {
+      ca: 'Degradat a mitja alçada que equilibra contrast lateral amb volum superior texturitzat.',
+      en: 'Mid-height fade balancing crisp side contrast with textured volume on top.',
+      fr: 'Dégradé à mi-hauteur équilibrant contraste sur les côtés et volume texturé sur le dessus.',
+      it: 'Sfumatura media che bilancia il contrasto laterale con il volume texturizzato sulla parte superiore.',
+      de: 'Mittelhoher Fade, der seitlichen Kontrast mit texturiertem Volumen am Oberkopf verbindet.',
+      ar: 'تدريج متوسط يوازن بين التباين الجانبي والحجم المنسوج في الأعلى.',
+    },
+  },
+  'srv-high-fade': {
+    source:
+      'Degradado alto de contraste marcado para estilos definidos, crop texturizado o pompadour contemporáneo.',
+    values: {
+      ca: 'Degradat alt de contrast marcat per a estils definits, crop texturitzat o pompadour contemporani.',
+      en: 'High-contrast fade built for sharp styles, textured crops, or modern pompadours.',
+      fr: 'Dégradé haut au contraste marqué, idéal pour les coupes structurées, crop texturé ou pompadour moderne.',
+      it: 'Sfumatura alta dal contrasto deciso, perfetta per stili definiti, crop texturizzato o pompadour moderno.',
+      de: 'Hoher, kontrastreicher Fade für markante Styles, Textured Crop oder modernen Pompadour.',
+      ar: 'تدريج مرتفع عالي التباين مناسب للقصات المحددة أو الكروب المنسوج أو البومبادور العصري.',
+    },
+  },
+  'srv-corte-tijera': {
+    source:
+      'Trabajo íntegro a tijera para medias y largas melenas masculinas, respetando el movimiento natural y la caída del cabello.',
+    values: {
+      ca: 'Treball íntegre a tisora per a mitjanes i llargues cabelleres masculines, respectant el moviment natural i la caiguda del cabell.',
+      en: 'Full scissor work for medium and long hair, preserving natural movement and clean fall.',
+      fr: 'Coupe intégrale aux ciseaux pour cheveux mi-longs et longs, respectant le mouvement naturel.',
+      it: 'Taglio interamente a forbice per capelli medi e lunghi, rispettando movimento naturale e caduta.',
+      de: 'Kompletter Scherenschnitt für mittellanges und langes Haar mit natürlichem Fall und Bewegung.',
+      ar: 'قصة كاملة بالمقص للشعر المتوسط والطويل تحافظ على الحركة الطبيعية وانسيابية الشعر.',
+    },
+  },
+  'srv-corte-infantil': {
+    source:
+      'Corte cómodo y preciso para niños hasta 12 años en un entorno tranquilo, adaptado a su tipo de cabello.',
+    values: {
+      ca: 'Tall còmode i precís per a nens fins a 12 anys en un entorn tranquil, adaptat al seu tipus de cabell.',
+      en: 'Comfortable, precise haircut for children up to 12 years old in a calm studio setting.',
+      fr: 'Coupe confortable et précise pour les enfants jusqu’à 12 ans dans une ambiance calme.',
+      it: 'Taglio comodo e preciso per bambini fino a 12 anni in un ambiente tranquillo.',
+      de: 'Bequemer, präziser Schnitt für Kinder bis 12 Jahre in ruhiger Atmosphäre.',
+      ar: 'قصة مريحة ودقيقة للأطفال حتى عمر 12 سنة في أجواء هادئة.',
+    },
+  },
+  'srv-arreglo-barba': {
+    source:
+      'Rebaje simétrico, perfilado a navaja con gel transparente, aceite nutritivo y fijación natural.',
+    values: {
+      ca: 'Rebaix simètric, perfilat a navalla amb gel transparent, oli nutritiu i fixació natural.',
+      en: 'Balanced trim, straight-razor line-up with clear gel, nourishing beard oil, and natural finish.',
+      fr: 'Taille symétrique, contours au rasoir avec gel transparent, huile nourrissante et fini naturel.',
+      it: 'Regolazione simmetrica, contorni a rasoio con gel trasparente, olio nutriente e tenuta naturale.',
+      de: 'Symmetrischer Barttrim, Rasiermesser-Konturen mit klarem Gel, Pflegeöl und natürlichem Finish.',
+      ar: 'تشذيب متناسق وتحديد بالموس مع جل شفاف وزيت مغذٍ وتثبيت طبيعي.',
+    },
+  },
+  'srv-afeitado-clasico': {
+    source:
+      'Ritual completo con doble toalla caliente aromática, espuma densa a brocha, afeitado a navaja y bálsamo frío calmante.',
+    values: {
+      ca: 'Ritual complet amb doble tovallola calenta aromàtica, escuma densa a brotxa, afaitat a navalla i bàlsam fred calmant.',
+      en: 'Full traditional ritual with double aromatic hot towels, rich brush lather, straight razor shave, and soothing cold balm.',
+      fr: 'Rituel complet avec double serviette chaude aromatique, mousse au blaireau, rasage au rasoir et baume apaisant.',
+      it: 'Rituale completo con doppio panno caldo aromatico, schiuma a pennello, rasatura a rasoio e balsamo freddo lenitivo.',
+      de: 'Traditionelles Ritual mit doppeltem heißem Tuch, Pinselschaum, Messerrasur und kühlendem Balsam.',
+      ar: 'طقس حلاقة تقليدي متكامل مع منشفة ساخنة مزدوجة ورغوة بالفرشاة وحلاقة بالموس وبلسم بارد مهدئ.',
+    },
+  },
+  'srv-corte-barba': {
+    source:
+      'Sesión integral que combina tu corte personalizado con diseño y perfilado de barba a navaja y toalla caliente.',
+    values: {
+      ca: 'Sessió integral que combina el teu tall personalitzat amb disseny i perfilat de barba a navalla i tovallola calenta.',
+      en: 'Complete session combining your tailored haircut with razor beard shaping and a hot towel finish.',
+      fr: 'Séance complète associant coupe personnalisée, sculpture de barbe au rasoir et serviette chaude.',
+      it: 'Sessione completa che abbina taglio personalizzato, modellatura barba a rasoio e panno caldo.',
+      de: 'Komplettpaket aus individuellem Haarschnitt, Bartkonturen mit Messer und heißem Tuch.',
+      ar: 'جلسة متكاملة تجمع بين قصة الشعر المخصصة وتحديد اللحية بالموس مع منشفة ساخنة.',
+    },
+  },
+  'srv-lavado-peinado': {
+    source:
+      'Lavado revitalizante con masaje craneal, secado direccional y styling con ceras o polvos de textura profesional.',
+    values: {
+      ca: 'Rentat revitalitzant amb massatge cranial, assecat direccional i styling amb ceres o pols de textura professional.',
+      en: 'Revitalizing wash with scalp massage, directional blow-dry, and professional wax or texture powder styling.',
+      fr: 'Shampoing revitalisant avec massage crânien, brushing directionnel et coiffage à la cire ou poudre texturisante.',
+      it: 'Lavaggio rivitalizzante con massaggio alla cute, asciugatura direzionale e styling con cera o polvere texturizzante.',
+      de: 'Belebende Wäsche mit Kopfmassage, Föhnen und professionellem Styling mit Wachs oder Texturpuder.',
+      ar: 'غسيل منعش مع تدليك لفروة الرأس وتجفيف وتصفيف احترافي بالشمع أو بودرة الكثافة.',
+    },
+  },
+};
+
+const BARBER_TRANSLATIONS: Record<
+  string,
+  {
+    specialtySource: string;
+    bioSource: string;
+    values: Partial<Record<SupportedLocale, { specialty: string; bio: string }>>;
+  }
+> = {
+  'barber-mateo': {
+    specialtySource: 'Skin Fade y arquitectura facial',
+    bioSource: 'Más de diez años especializado en degradados a navaja y líneas geométricas limpias.',
+    values: {
+      ca: {
+        specialty: 'Skin Fade i arquitectura facial',
+        bio: 'Més de deu anys especialitzat en degradats a navalla i línies geomètriques netes.',
+      },
+      en: {
+        specialty: 'Skin Fade & facial framing',
+        bio: 'Over ten years specializing in razor fades and crisp geometric lines.',
+      },
+      fr: {
+        specialty: 'Skin Fade et architecture du visage',
+        bio: 'Plus de dix ans d’expérience en dégradés au rasoir et lignes géométriques nettes.',
+      },
+      it: {
+        specialty: 'Skin Fade e architettura del viso',
+        bio: 'Oltre dieci anni specializzato in sfumature a rasoio e linee geometriche pulite.',
+      },
+      de: {
+        specialty: 'Skin Fade & Gesichtskonturen',
+        bio: 'Über zehn Jahre spezialisiert auf Messer-Fades und präzise geometrische Linien.',
+      },
+      ar: {
+        specialty: 'سكين فيد وتحديد ملامح الوجه',
+        bio: 'أكثر من عشر سنوات من الخبرة في التدريج بالموس والخطوط الهندسية الدقيقة.',
+      },
+    },
+  },
+  'barber-diego': {
+    specialtySource: 'Corte clásico y tijera',
+    bioSource: 'Formado en sastrería capilar clásica, enfocado en volumen natural y textura duradera.',
+    values: {
+      ca: {
+        specialty: 'Tall clàssic i tisora',
+        bio: 'Format en sastreria capil·lar clàssica, enfocat en volum natural i textura duradora.',
+      },
+      en: {
+        specialty: 'Classic cut & scissor work',
+        bio: 'Trained in classic hair tailoring, focused on natural volume and lasting texture.',
+      },
+      fr: {
+        specialty: 'Coupe classique et ciseaux',
+        bio: 'Formé à la coiffure classique, axé sur le volume naturel et une texture durable.',
+      },
+      it: {
+        specialty: 'Taglio classico e forbice',
+        bio: 'Formato nella sartoria del capello classica, focalizzato su volume naturale e texture duratura.',
+      },
+      de: {
+        specialty: 'Klassischer Schnitt & Schere',
+        bio: 'Ausgebildet im klassischen Friseurhandwerk mit Fokus auf natürliches Volumen und Textur.',
+      },
+      ar: {
+        specialty: 'القصة الكلاسيكية والمقص',
+        bio: 'خبرة في القص الكلاسيكي مع التركيز على الحجم الطبيعي والملمس الدائم.',
+      },
+    },
+  },
+  'barber-lucas': {
+    specialtySource: 'Barba y afeitado tradicional',
+    bioSource: 'Maestro en ritual de toalla caliente, navaja japonesa y cuidado dermatológico de la barba.',
+    values: {
+      ca: {
+        specialty: 'Barba i afaitat tradicional',
+        bio: 'Mestre en ritual de tovallola calenta, navalla japonesa i cura dermatològica de la barba.',
+      },
+      en: {
+        specialty: 'Beard & traditional shave',
+        bio: 'Master of the hot towel ritual, Japanese straight razor, and skin-friendly beard care.',
+      },
+      fr: {
+        specialty: 'Barbe et rasage traditionnel',
+        bio: 'Maître du rituel serviette chaude, rasoir japonais et soin dermatologique de la barbe.',
+      },
+      it: {
+        specialty: 'Barba e rasatura tradizionale',
+        bio: 'Maestro nel rituale del panno caldo, rasoio giapponese e cura dermatologica della barba.',
+      },
+      de: {
+        specialty: 'Bart & traditionelle Rasur',
+        bio: 'Meister des Heißtuch-Rituals, japanischen Rasiermessers und hautschonender Bartpflege.',
+      },
+      ar: {
+        specialty: 'اللحية والحلاقة التقليدية',
+        bio: 'متخصص في طقس المنشفة الساخنة والموس الياباني والعناية الصحية باللحية.',
+      },
+    },
+  },
+  'barber-adri': {
+    specialtySource: 'Low Fade y estilo urbano',
+    bioSource: 'Especialista en degradados bajos y medios adaptados a cada textura y remolino natural.',
+    values: {
+      ca: {
+        specialty: 'Low Fade i estil urbà',
+        bio: 'Especialista en degradats baixos i mitjans adaptats a cada textura i remolí natural.',
+      },
+      en: {
+        specialty: 'Low Fade & urban styling',
+        bio: 'Specialist in low and mid fades tailored to every hair texture and natural cowlick.',
+      },
+      fr: {
+        specialty: 'Low Fade et style urbain',
+        bio: 'Spécialiste des dégradés bas et moyens adaptés à chaque texture et implantation naturelle.',
+      },
+      it: {
+        specialty: 'Low Fade e stile urbano',
+        bio: 'Specialista in sfumature basse e medie adattate ad ogni texture e direzione naturale del capello.',
+      },
+      de: {
+        specialty: 'Low Fade & Urban Styling',
+        bio: 'Spezialist für tiefe und mittlere Fades, abgestimmt auf Haarstruktur und Wirbel.',
+      },
+      ar: {
+        specialty: 'لو فيد والأسلوب العصري',
+        bio: 'متخصص في التدريج المنخفض والمتوسط المخصص لكل نوع شعر واتجاه نمو طبيعي.',
+      },
+    },
+  },
+};
+
 export function getLocalizedCategoryName(category: Category, locale: SupportedLocale): string {
   if (locale === 'es') return category.name;
-  return CATEGORY_TRANSLATIONS[category.id]?.[locale] || category.name;
+  const custom = category.translations?.[locale]?.name?.trim();
+  if (custom) return custom;
+  const defaultSource = DEFAULT_CATEGORY_NAMES[category.id];
+  if (defaultSource && category.name.trim() === defaultSource) {
+    return CATEGORY_TRANSLATIONS[category.id]?.[locale] || category.name;
+  }
+  return category.name;
 }
 
 export function getLocalizedServiceName(service: Service, locale: SupportedLocale): string {
   if (locale === 'es') return service.name;
-  return SERVICE_NAME_TRANSLATIONS[service.id]?.[locale] || service.name;
+  const custom = service.translations?.[locale]?.name?.trim();
+  if (custom) return custom;
+  const defaultSource = DEFAULT_SERVICE_NAMES[service.id];
+  if (defaultSource && service.name.trim() === defaultSource) {
+    return SERVICE_NAME_TRANSLATIONS[service.id]?.[locale] || service.name;
+  }
+  return service.name;
+}
+
+export function getLocalizedServiceDescription(service: Service, locale: SupportedLocale): string {
+  if (locale === 'es') return service.description;
+  const custom = service.translations?.[locale]?.description?.trim();
+  if (custom) return custom;
+  const preset = SERVICE_DESCRIPTION_TRANSLATIONS[service.id];
+  if (preset && service.description.trim() === preset.source) {
+    return preset.values[locale] || service.description;
+  }
+  return service.description;
+}
+
+export function getLocalizedBarberSpecialty(barber: Barber, locale: SupportedLocale): string {
+  if (locale === 'es') return barber.specialty;
+  const custom = barber.translations?.[locale]?.specialty?.trim();
+  if (custom) return custom;
+  const preset = BARBER_TRANSLATIONS[barber.id];
+  if (preset && barber.specialty.trim() === preset.specialtySource) {
+    return preset.values[locale]?.specialty || barber.specialty;
+  }
+  return barber.specialty;
+}
+
+export function getLocalizedBarberBio(barber: Barber, locale: SupportedLocale): string {
+  if (locale === 'es') return barber.bio;
+  const custom = barber.translations?.[locale]?.bio?.trim();
+  if (custom) return custom;
+  const preset = BARBER_TRANSLATIONS[barber.id];
+  if (preset && barber.bio.trim() === preset.bioSource) {
+    return preset.values[locale]?.bio || barber.bio;
+  }
+  return barber.bio;
 }
 
 export function getLocalizedStudioCopy(studio: StudioSettings, locale: SupportedLocale) {
@@ -1311,6 +1657,7 @@ export function getLocalizedStudioCopy(studio: StudioSettings, locale: Supported
       cancellationPolicy: studio.cancellationPolicy || t.location.defaultCancellation,
     };
   }
+  const custom = studio.translations?.[locale];
   const isDefaultTagline =
     !studio.tagline || studio.tagline === 'Precisión arquitectónica en cada corte';
   const isDefaultDescription =
@@ -1321,9 +1668,13 @@ export function getLocalizedStudioCopy(studio: StudioSettings, locale: Supported
     studio.cancellationPolicy.startsWith('Las modificaciones o cancelaciones pueden solicitarse');
 
   return {
-    tagline: isDefaultTagline ? t.hero.defaultTagline : studio.tagline,
-    description: isDefaultDescription ? t.hero.defaultDescription : studio.description,
-    cancellationPolicy: isDefaultCancel ? t.location.defaultCancellation : studio.cancellationPolicy,
+    tagline: custom?.tagline?.trim() || (isDefaultTagline ? t.hero.defaultTagline : studio.tagline),
+    description:
+      custom?.description?.trim() ||
+      (isDefaultDescription ? t.hero.defaultDescription : studio.description),
+    cancellationPolicy:
+      custom?.cancellationPolicy?.trim() ||
+      (isDefaultCancel ? t.location.defaultCancellation : studio.cancellationPolicy),
   };
 }
 

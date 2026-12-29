@@ -23,6 +23,8 @@ import {
   formatDateLongLocalized,
   formatDurationLocalized,
   getLocaleMeta,
+  getLocalizedBarberSpecialty,
+  getLocalizedServiceDescription,
   getLocalizedServiceName,
   TRANSLATIONS,
   type SupportedLocale,
@@ -293,7 +295,7 @@ export function BookingModal({
                     </span>
                   </div>
                   <p className="mt-1 text-xs text-[#A9A7B2] leading-relaxed">
-                    {selectedService.description}
+                    {getLocalizedServiceDescription(selectedService, locale)}
                   </p>
                   <div className="mt-2 flex items-center justify-between text-xs text-[#9A98A3]">
                     <span className="font-mono tabular-nums">
@@ -351,7 +353,9 @@ export function BookingModal({
                         <User className="w-4 h-4 text-[#C8A97E]" />
                         <span>{barber.name}</span>
                       </div>
-                      <p className="mt-1.5 text-xs text-[#9A98A3]">{barber.specialty}</p>
+                      <p className="mt-1.5 text-xs text-[#9A98A3]">
+                        {getLocalizedBarberSpecialty(barber, locale)}
+                      </p>
                     </button>
                   ))}
                 </div>
