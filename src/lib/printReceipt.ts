@@ -295,7 +295,6 @@ export function buildThermalReceiptHtml(
         ? `<div class="center muted" style="margin-top:2mm;">${escapeHtml(issuer.website)}</div>`
         : ''
     }
-    <div class="center muted" style="margin-top:3mm;">*** FIN DEL TIQUET ***</div>
   </div>
 </body>
 </html>`;
