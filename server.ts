@@ -4068,6 +4068,63 @@ async function startServer(): Promise<void> {
   });
 
   // =========================================================================
+  // SEO: DYNAMIC ROBOTS.TXT, SITEMAP.XML & PRIVATE ROUTE NOINDEX HEADERS
+  // =========================================================================
+  app.use(['/tv', '/api/tv'], (_req, res, next) => {
+    res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+    next();
+  });
+
+  app.get(
+    '/robots.txt',
+    asyncHandler(async (_req, res) => {
+      const studio = await readDb((state) => state.studio);
+      const base =
+        studio.website && /^https?:\/\//i.test(studio.website)
+          ? studio.website.replace(/\/+$/, '')
+          : resolvePublicBaseUrl(studio).replace(/\/+$/, '') || 'https://blackboxstudio.es';
+      const body = [
+        'User-agent: *',
+        'Allow: /',
+        'Disallow: /api/',
+        'Disallow: /tv',
+        '',
+        `Sitemap: ${base}/sitemap.xml`,
+        '',
+      ].join('\n');
+      res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+      res.setHeader('Cache-Control', 'public, max-age=3600');
+      res.send(body);
+    }),
+  );
+
+  app.get(
+    '/sitemap.xml',
+    asyncHandler(async (_req, res) => {
+      const studio = await readDb((state) => state.studio);
+      const base = (
+        studio.website && /^https?:\/\//i.test(studio.website)
+          ? studio.website.replace(/\/+$/, '')
+          : resolvePublicBaseUrl(studio).replace(/\/+$/, '') || 'https://blackboxstudio.es'
+      ).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      const lastmod = formatLocalDate(new Date());
+      const xml = `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url>
+    <loc>${base}/</loc>
+    <lastmod>${lastmod}</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>1.0</priority>
+  </url>
+</urlset>
+`;
+      res.setHeader('Content-Type', 'application/xml; charset=utf-8');
+      res.setHeader('Cache-Control', 'public, max-age=3600');
+      res.send(xml);
+    }),
+  );
+
+  // =========================================================================
   // VITE DEV MIDDLEWARE / PRODUCTION STATIC DIST
   // =========================================================================
   if (!isProd) {

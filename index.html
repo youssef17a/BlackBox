@@ -3,12 +3,73 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>BlackBox Studio — Barbería y Reservas</title>
-    <meta name="description" content="Plataforma integral de reservas, catálogo de cortes y panel Super Admin para BlackBox Studio, diseñada para servidor Ubuntu propio con notificaciones SMTP y optimización local de imágenes." />
-    <meta property="og:title" content="BlackBox Studio — Barbería y Reservas" />
-    <meta property="og:description" content="Plataforma integral de reservas, catálogo de cortes y panel Super Admin para BlackBox Studio." />
+    <title>BlackBox Studio | Barbería y Reservas Online</title>
+    <meta
+      name="description"
+      content="Barbería contemporánea especializada en corte clásico, degradados de precisión y arreglo de barba. Reserva tu cita online en BlackBox Studio."
+    />
+    <meta
+      name="keywords"
+      content="BlackBox Studio, barbería, peluquería masculina, corte clásico, degradado, skin fade, arreglo de barba, cita previa, reserva online, Barcelona"
+    />
+    <meta name="robots" content="index, follow, max-image-preview:large" />
+    <meta name="author" content="BlackBox Studio" />
+    <link rel="canonical" href="https://blackboxstudio.es/" />
+
+    <!-- OpenGraph / WhatsApp / Facebook / LinkedIn -->
     <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="BlackBox Studio" />
+    <meta property="og:locale" content="es_ES" />
+    <meta property="og:locale:alternate" content="ca_ES" />
+    <meta property="og:locale:alternate" content="en_US" />
+    <meta property="og:locale:alternate" content="fr_FR" />
+    <meta property="og:locale:alternate" content="it_IT" />
+    <meta property="og:locale:alternate" content="de_DE" />
+    <meta property="og:locale:alternate" content="ar_AR" />
+    <meta property="og:url" content="https://blackboxstudio.es/" />
+    <meta property="og:title" content="BlackBox Studio | Barbería y Reservas Online" />
+    <meta
+      property="og:description"
+      content="Barbería contemporánea especializada en corte clásico, degradados de precisión y arreglo de barba. Reserva tu cita online en BlackBox Studio."
+    />
+    <meta property="og:image" content="https://blackboxstudio.es/og-image.jpg" />
+    <meta property="og:image:type" content="image/jpeg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="BlackBox Studio — Barbería contemporánea y reservas online" />
+
+    <!-- Twitter / X -->
     <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="BlackBox Studio | Barbería y Reservas Online" />
+    <meta
+      name="twitter:description"
+      content="Barbería contemporánea especializada en corte clásico, degradados de precisión y arreglo de barba. Reserva tu cita online en BlackBox Studio."
+    />
+    <meta name="twitter:image" content="https://blackboxstudio.es/og-image.jpg" />
+    <meta name="twitter:image:alt" content="BlackBox Studio — Barbería contemporánea y reservas online" />
+
+    <!-- Schema.org BarberShop baseline structured data (updated dynamically with live catalog) -->
+    <script id="blackbox-jsonld" type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "BarberShop",
+        "name": "BlackBox Studio",
+        "description": "Barbería contemporánea especializada en corte clásico, degradados de precisión y arreglo de barba con reserva online.",
+        "url": "https://blackboxstudio.es/",
+        "image": "https://blackboxstudio.es/og-image.jpg",
+        "logo": "https://blackboxstudio.es/pwa-512x512.png",
+        "email": "boxstudio78@gmail.com",
+        "hasMap": "https://maps.app.goo.gl/ojsTi8Khqo4fHnWv9",
+        "priceRange": "€€",
+        "currenciesAccepted": "EUR",
+        "paymentAccepted": "Cash, Credit Card, Bizum",
+        "sameAs": [
+          "https://maps.app.goo.gl/ojsTi8Khqo4fHnWv9"
+        ]
+      }
+    </script>
+
+    <!-- PWA & Icons -->
     <meta name="theme-color" content="#0E0E10" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -19,7 +80,10 @@
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500&family=Manrope:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
   </head>
   <body class="bg-[#0E0E10] text-[#F4F3EF] antialiased selection:bg-[#C8A97E]/30 selection:text-[#F4F3EF]">
     <div id="root"></div>

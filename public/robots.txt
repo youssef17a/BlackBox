@@ -1,0 +1,6 @@
+User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /tv
+
+Sitemap: https://blackboxstudio.es/sitemap.xml

@@ -29,6 +29,7 @@ import { ManageBookingView } from './components/public/ManageBookingView.tsx';
 import { ResetPasswordView } from './components/admin/ResetPasswordView.tsx';
 import { OfflineIndicator } from './components/ui/OfflineIndicator.tsx';
 import { TvBoardView } from './components/public/TvBoardView.tsx';
+import { SeoHead } from './components/ui/SeoHead.tsx';
 
 type AppRoute =
   | { mode: 'public' }
@@ -164,55 +165,65 @@ export default function App() {
   }
 
   if (route.mode === 'tv') {
-    return <TvBoardView token={route.token} />;
+    return (
+      <>
+        <SeoHead catalog={catalog} locale="es" noindex />
+        <TvBoardView token={route.token} />
+      </>
+    );
   }
 
   if (route.mode === 'manage') {
-    return <ManageBookingView token={route.token} onBackToSite={backToSite} />;
+    return (
+      <>
+        <SeoHead catalog={catalog} locale="es" noindex />
+        <ManageBookingView token={route.token} onBackToSite={backToSite} />
+      </>
+    );
   }
 
   if (route.mode === 'reset') {
     return (
-      <ResetPasswordView
-        token={route.token}
-        studioName={catalog?.studio.name || 'BlackBox Studio'}
-        logoUrl={catalog?.studio.logoUrl || ''}
-        onGoToAdmin={openAdmin}
-        onBackToSite={backToSite}
-      />
+      <>
+        <SeoHead catalog={catalog} locale="es" noindex />
+        <ResetPasswordView
+          token={route.token}
+          studioName={catalog?.studio.name || 'BlackBox Studio'}
+          logoUrl={catalog?.studio.logoUrl || ''}
+          onGoToAdmin={openAdmin}
+          onBackToSite={backToSite}
+        />
+      </>
     );
   }
 
   if (route.mode === 'admin') {
-    if (checkingAdmin && !bootstrap) {
-      return (
-        <div className="min-h-screen bg-[#0E0E10] flex items-center justify-center gap-2 text-sm text-[#9A98A3]">
-          <Loader2 className="w-4 h-4 animate-spin text-[#C8A97E]" />
-          <span>Cargando panel Super Admin…</span>
-        </div>
-      );
-    }
-
-    if (!adminUser) {
-      return (
-        <AdminAuthGate
-          bootstrap={bootstrap || { needsSetup: false, studioName: 'BlackBox Studio', logoUrl: '' }}
-          onAuthenticated={(user) => setAdminUser(user)}
-          onBackToSite={backToSite}
-        />
-      );
-    }
-
     return (
-      <AdminLayout
-        user={adminUser}
-        onLogout={() => {
-          setAdminUser(null);
-          loadAdminStatus();
-        }}
-        onBackToSite={backToSite}
-        onCatalogMutated={loadCatalog}
-      />
+      <>
+        <SeoHead catalog={catalog} locale="es" noindex />
+        {checkingAdmin && !bootstrap ? (
+          <div className="min-h-screen bg-[#0E0E10] flex items-center justify-center gap-2 text-sm text-[#9A98A3]">
+            <Loader2 className="w-4 h-4 animate-spin text-[#C8A97E]" />
+            <span>Cargando panel Super Admin…</span>
+          </div>
+        ) : !adminUser ? (
+          <AdminAuthGate
+            bootstrap={bootstrap || { needsSetup: false, studioName: 'BlackBox Studio', logoUrl: '' }}
+            onAuthenticated={(user) => setAdminUser(user)}
+            onBackToSite={backToSite}
+          />
+        ) : (
+          <AdminLayout
+            user={adminUser}
+            onLogout={() => {
+              setAdminUser(null);
+              loadAdminStatus();
+            }}
+            onBackToSite={backToSite}
+            onCatalogMutated={loadCatalog}
+          />
+        )}
+      </>
     );
   }
 
@@ -244,6 +255,7 @@ export default function App() {
 
   return (
     <>
+      <SeoHead catalog={catalog} locale={locale} />
       <PublicView
         catalog={catalog}
         locale={locale}
