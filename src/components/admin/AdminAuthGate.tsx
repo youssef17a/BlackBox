@@ -41,6 +41,7 @@ export function AdminAuthGate({
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [enableMfa, setEnableMfa] = useState(true);
+  const [rememberMe, setRememberMe] = useState(true);
 
   // MFA Setup (first-run)
   const [pendingUser, setPendingUser] = useState<AdminUser | null>(null);
@@ -75,7 +76,7 @@ export function AdminAuthGate({
           mfaSetup?: MfaSetupData;
         }>('/api/admin/bootstrap', {
           method: 'POST',
-          body: JSON.stringify({ name, email, password, enableMfa }),
+          body: JSON.stringify({ name, email, password, enableMfa, rememberMe }),
         });
         setAuthToken(res.token);
         if (res.mfaSetup) {
@@ -94,7 +95,7 @@ export function AdminAuthGate({
           user?: AdminUser;
         }>('/api/admin/login', {
           method: 'POST',
-          body: JSON.stringify({ email, password }),
+          body: JSON.stringify({ email, password, rememberMe }),
         });
         if (res.mfaRequired && res.mfaToken) {
           setMfaToken(res.mfaToken);
@@ -239,6 +240,7 @@ export function AdminAuthGate({
                   <input
                     id="auth-email"
                     type="email"
+                    autoComplete="username"
                     required
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
@@ -254,6 +256,7 @@ export function AdminAuthGate({
                   <input
                     id="auth-password"
                     type="password"
+                    autoComplete={isSetup ? 'new-password' : 'current-password'}
                     required
                     minLength={isSetup ? 6 : 1}
                     value={password}
@@ -299,6 +302,23 @@ export function AdminAuthGate({
                     </label>
                   </>
                 )}
+
+                <label className="flex items-start gap-2.5 cursor-pointer text-xs pt-1">
+                  <input
+                    type="checkbox"
+                    checked={rememberMe}
+                    onChange={(e) => setRememberMe(e.target.checked)}
+                    className="accent-[#C8A97E] mt-0.5"
+                  />
+                  <span>
+                    <span className="text-[#F4F3EF] font-medium block">
+                      Recordarme en este dispositivo (30 días)
+                    </span>
+                    <span className="text-[#7D7B88] block mt-0.5">
+                      Mantén la sesión iniciada al recargar. Desmárcalo en equipos compartidos.
+                    </span>
+                  </span>
+                </label>
 
                 <button
                   type="submit"

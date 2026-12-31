@@ -16,6 +16,7 @@ export interface SessionPayload {
   role: AdminRole;
   barberId: string | null;
   scope?: 'session' | 'mfa_challenge';
+  rememberMe?: boolean;
   exp: number;
 }
 
@@ -23,8 +24,11 @@ export interface AuthenticatedRequest extends Request {
   adminUser?: SessionPayload;
 }
 
+export const SESSION_COOKIE_NAME = 'bb_admin_session';
 const TOKEN_TTL_MS = 1000 * 60 * 60 * 12; // 12 hours
+const REMEMBER_TTL_MS = 1000 * 60 * 60 * 24 * 30; // 30 days
 const MFA_CHALLENGE_TTL_MS = 1000 * 60 * 5; // 5 minutes
+const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
 export function hashPassword(password: string): string {
   const salt = crypto.randomBytes(16).toString('hex');
@@ -79,13 +83,17 @@ function verifyPayload(token: string): SessionPayload | null {
   }
 }
 
-export function signSessionToken(user: {
-  id: string;
-  email: string;
-  name: string;
-  role: AdminRole;
-  barberId: string | null;
-}): string {
+export function signSessionToken(
+  user: {
+    id: string;
+    email: string;
+    name: string;
+    role: AdminRole;
+    barberId: string | null;
+  },
+  rememberMe = false,
+): string {
+  const ttl = rememberMe ? REMEMBER_TTL_MS : TOKEN_TTL_MS;
   return signPayload({
     sub: user.id,
     email: user.email,
@@ -93,7 +101,8 @@ export function signSessionToken(user: {
     role: user.role,
     barberId: user.barberId,
     scope: 'session',
-    exp: Date.now() + TOKEN_TTL_MS,
+    rememberMe,
+    exp: Date.now() + ttl,
   });
 }
 
@@ -103,13 +112,16 @@ export function verifySessionToken(token: string): SessionPayload | null {
   return payload;
 }
 
-export function signMfaChallengeToken(user: {
-  id: string;
-  email: string;
-  name: string;
-  role: AdminRole;
-  barberId: string | null;
-}): string {
+export function signMfaChallengeToken(
+  user: {
+    id: string;
+    email: string;
+    name: string;
+    role: AdminRole;
+    barberId: string | null;
+  },
+  rememberMe = false,
+): string {
   return signPayload({
     sub: user.id,
     email: user.email,
@@ -117,6 +129,7 @@ export function signMfaChallengeToken(user: {
     role: user.role,
     barberId: user.barberId,
     scope: 'mfa_challenge',
+    rememberMe,
     exp: Date.now() + MFA_CHALLENGE_TTL_MS,
   });
 }
@@ -127,15 +140,97 @@ export function verifyMfaChallengeToken(token: string): SessionPayload | null {
   return payload;
 }
 
+function parseCookies(cookieHeader: string | undefined): Record<string, string> {
+  const out: Record<string, string> = {};
+  if (!cookieHeader) return out;
+  for (const part of cookieHeader.split(';')) {
+    const idx = part.indexOf('=');
+    if (idx === -1) continue;
+    const key = part.slice(0, idx).trim();
+    const val = part.slice(idx + 1).trim();
+    if (!key) continue;
+    try {
+      out[key] = decodeURIComponent(val);
+    } catch {
+      out[key] = val;
+    }
+  }
+  return out;
+}
+
+function hasValidCookieCsrf(req: Request): boolean {
+  const xrw = String(req.headers['x-requested-with'] || '');
+  if (xrw === 'XMLHttpRequest') return true;
+  const originHeader = String(req.headers.origin || '').trim();
+  if (!originHeader) return false;
+  const hostHeader = String(req.headers['x-forwarded-host'] || req.headers.host || '')
+    .split(',')[0]
+    .trim()
+    .toLowerCase();
+  if (!hostHeader) return false;
+  try {
+    const originHost = new URL(originHeader).host.toLowerCase();
+    return originHost === hostHeader;
+  } catch {
+    return false;
+  }
+}
+
+export function setSessionCookie(res: Response, token: string, rememberMe = false): void {
+  const parts = [
+    `${SESSION_COOKIE_NAME}=${encodeURIComponent(token)}`,
+    'Path=/',
+    'HttpOnly',
+    'Secure',
+    'SameSite=None',
+    'Partitioned',
+  ];
+  if (rememberMe) {
+    parts.push(`Max-Age=${Math.floor(REMEMBER_TTL_MS / 1000)}`);
+  }
+  res.append('Set-Cookie', parts.join('; '));
+}
+
+export function clearSessionCookie(res: Response): void {
+  const parts = [
+    `${SESSION_COOKIE_NAME}=`,
+    'Path=/',
+    'HttpOnly',
+    'Secure',
+    'SameSite=None',
+    'Partitioned',
+    'Max-Age=0',
+  ];
+  res.append('Set-Cookie', parts.join('; '));
+}
+
 export function requireAuth(req: AuthenticatedRequest, res: Response, next: NextFunction): void {
   const authHeader = req.headers.authorization || '';
   const match = authHeader.match(/^Bearer\s+(.+)$/i);
-  if (!match) {
+  let token = match ? match[1].trim() : '';
+  let fromCookie = false;
+
+  if (!token) {
+    const cookies = parseCookies(req.headers.cookie);
+    if (cookies[SESSION_COOKIE_NAME]) {
+      token = cookies[SESSION_COOKIE_NAME];
+      fromCookie = true;
+    }
+  }
+
+  if (!token) {
     res.status(401).json({ error: 'Sesión no iniciada. Inicia sesión en el panel de administración.' });
     return;
   }
-  const payload = verifySessionToken(match[1].trim());
+
+  if (fromCookie && !SAFE_METHODS.has(req.method.toUpperCase()) && !hasValidCookieCsrf(req)) {
+    res.status(403).json({ error: 'Solicitud bloqueada por protección de sesión.' });
+    return;
+  }
+
+  const payload = verifySessionToken(token);
   if (!payload) {
+    if (fromCookie) clearSessionCookie(res);
     res.status(401).json({ error: 'Tu sesión ha expirado o no es válida. Vuelve a iniciar sesión.' });
     return;
   }

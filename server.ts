@@ -28,9 +28,11 @@ import type {
   TvTimelineItem,
 } from './src/types.ts';
 import {
+  clearSessionCookie,
   hashPassword,
   requireAuth,
   requireRole,
+  setSessionCookie,
   signMfaChallengeToken,
   signSessionToken,
   verifyMfaChallengeToken,
@@ -333,11 +335,13 @@ const bootstrapSchema = z.object({
   name: z.string().trim().min(2).max(80),
   email: z.string().trim().email().max(160),
   password: z.string().min(6).max(128),
+  rememberMe: z.boolean().optional().default(true),
 });
 
 const loginSchema = z.object({
   email: z.string().trim().email(),
   password: z.string().min(1),
+  rememberMe: z.boolean().optional().default(true),
 });
 
 function asyncHandler(
@@ -1108,7 +1112,7 @@ async function startServer(): Promise<void> {
         res.status(400).json({ error: 'Completa nombre, correo válido y contraseña (mínimo 6 caracteres).' });
         return;
       }
-      const { name, email, password, enableMfa } = parsed.data;
+      const { name, email, password, enableMfa, rememberMe } = parsed.data;
       const pendingSecret = enableMfa ? generateTotpSecret() : '';
 
       const result = await mutateDb((state) => {
@@ -1149,7 +1153,8 @@ async function startServer(): Promise<void> {
         return;
       }
 
-      const token = signSessionToken(result.user);
+      const token = signSessionToken(result.user, rememberMe);
+      setSessionCookie(res, token, rememberMe);
       if (enableMfa && pendingSecret) {
         const otpAuthUri = buildOtpAuthUri({
           secret: pendingSecret,
@@ -1188,7 +1193,7 @@ async function startServer(): Promise<void> {
         res.status(400).json({ error: 'Introduce tu correo y contraseña.' });
         return;
       }
-      const { email, password } = parsed.data;
+      const { email, password, rememberMe } = parsed.data;
       const result = await mutateDb((state) => {
         const user = state.adminUsers.find(
           (u) => u.email.toLowerCase() === email.toLowerCase(),
@@ -1218,7 +1223,7 @@ async function startServer(): Promise<void> {
       }
 
       if (result.mfaRequired) {
-        const mfaToken = signMfaChallengeToken(result.user);
+        const mfaToken = signMfaChallengeToken(result.user, rememberMe);
         res.json({
           mfaRequired: true,
           mfaToken,
@@ -1227,7 +1232,8 @@ async function startServer(): Promise<void> {
         return;
       }
 
-      const token = signSessionToken(result.user);
+      const token = signSessionToken(result.user, rememberMe);
+      setSessionCookie(res, token, rememberMe);
       res.json({
         mfaRequired: false,
         token,
@@ -1295,7 +1301,9 @@ async function startServer(): Promise<void> {
         return;
       }
 
-      const token = signSessionToken(result.user);
+      const rememberMe = Boolean(challenge.rememberMe);
+      const token = signSessionToken(result.user, rememberMe);
+      setSessionCookie(res, token, rememberMe);
       res.json({
         token,
         user: toPublicAdmin(result.user),
@@ -1466,12 +1474,18 @@ async function startServer(): Promise<void> {
         return found && found.active ? toPublicAdmin(found) : null;
       });
       if (!user) {
+        clearSessionCookie(res);
         res.status(401).json({ error: 'Usuario no encontrado o inactivo.' });
         return;
       }
       res.json({ user });
     }),
   );
+
+  app.post('/api/admin/logout', (_req, res) => {
+    clearSessionCookie(res);
+    res.json({ ok: true });
+  });
 
   // =========================================================================
   // PROTECTED ADMIN: STATS & DASHBOARD

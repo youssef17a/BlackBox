@@ -162,7 +162,12 @@ export function AdminLayout({
 
   const activeLabel = navItems.find((n) => n.id === tab)?.label || 'Panel';
 
-  function handleLogout() {
+  async function handleLogout() {
+    try {
+      await apiFetch('/api/admin/logout', { method: 'POST' });
+    } catch {
+      // Clear local state even if network request fails
+    }
     clearAuthToken();
     onLogout();
   }

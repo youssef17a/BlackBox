@@ -6,7 +6,7 @@ import type {
   PublicCatalogResponse,
   Service,
 } from './types.ts';
-import { apiFetch, getAuthToken } from './lib/api.ts';
+import { apiFetch } from './lib/api.ts';
 import {
   getLocaleMeta,
   readStoredLocale,
@@ -119,13 +119,11 @@ export default function App() {
     try {
       const boot = await apiFetch<AdminBootstrapResponse>('/api/admin/bootstrap-status');
       setBootstrap(boot);
-      if (getAuthToken()) {
-        try {
-          const me = await apiFetch<{ user: AdminUser }>('/api/admin/me');
-          setAdminUser(me.user);
-        } catch {
-          setAdminUser(null);
-        }
+      try {
+        const me = await apiFetch<{ user: AdminUser }>('/api/admin/me');
+        setAdminUser(me.user);
+      } catch {
+        setAdminUser(null);
       }
     } catch {
       setBootstrap({ needsSetup: false, studioName: 'BlackBox Studio', logoUrl: '' });
@@ -201,7 +199,7 @@ export default function App() {
     return (
       <>
         <SeoHead catalog={catalog} locale="es" noindex />
-        {checkingAdmin && !bootstrap ? (
+        {!bootstrap ? (
           <div className="min-h-screen bg-[#0E0E10] flex items-center justify-center gap-2 text-sm text-[#9A98A3]">
             <Loader2 className="w-4 h-4 animate-spin text-[#C8A97E]" />
             <span>Cargando panel Super Admin…</span>

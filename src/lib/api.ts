@@ -29,6 +29,7 @@ export async function apiFetch<T>(
   if (inMemoryToken) {
     headers.set('Authorization', `Bearer ${inMemoryToken}`);
   }
+  headers.set('X-Requested-With', 'XMLHttpRequest');
   const isFormData = options.body instanceof FormData;
   if (!isFormData && options.body && !headers.has('Content-Type')) {
     headers.set('Content-Type', 'application/json');
@@ -37,6 +38,7 @@ export async function apiFetch<T>(
   const response = await fetch(url, {
     ...options,
     headers,
+    credentials: 'include',
   });
 
   const contentType = response.headers.get('content-type') || '';
@@ -72,7 +74,8 @@ export async function downloadAuthenticatedFile(url: string, filename: string): 
   if (inMemoryToken) {
     headers.set('Authorization', `Bearer ${inMemoryToken}`);
   }
-  const response = await fetch(url, { headers });
+  headers.set('X-Requested-With', 'XMLHttpRequest');
+  const response = await fetch(url, { headers, credentials: 'include' });
   if (!response.ok) {
     throw new ApiError('No se pudo descargar el archivo.', response.status);
   }
