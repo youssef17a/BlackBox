@@ -428,6 +428,13 @@ export interface Review {
   updatedAt: string;
 }
 
+export interface PublicLegalInfo {
+  legalName: string;
+  cif: string;
+  vatIncluded: boolean;
+  vatRate: number;
+}
+
 export interface PublicCatalogResponse {
   studio: StudioSettings;
   categories: Category[];
@@ -436,6 +443,7 @@ export interface PublicCatalogResponse {
   chairs: Chair[];
   holidays: Holiday[];
   reviews?: Review[];
+  legalInfo?: PublicLegalInfo;
 }
 
 export interface AdminStatsResponse {

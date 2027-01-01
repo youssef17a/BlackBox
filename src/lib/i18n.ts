@@ -73,14 +73,19 @@ export interface TranslationStrings {
     neighborhood: string;
     defaultCancellation: string;
     mapTitlePrefix: string;
+    mapPrivacyTitle: string;
+    mapPrivacyDesc: string;
+    loadMapBtn: string;
   };
   footer: {
     locationLink: string;
     privacy: string;
+    terms: string;
     legalNotice: string;
     cookiesPolicy: string;
     cookiePrefs: string;
     gdprRights: string;
+    allRightsReserved: string;
     adminAria: string;
   };
   booking: {
@@ -115,6 +120,8 @@ export interface TranslationStrings {
     notesPlaceholder: string;
     gdprLabelBefore: string;
     gdprLinkText: string;
+    gdprAndTermsConnector: string;
+    termsLinkText: string;
     gdprLabelAfter: string;
     gdprRequiredError: string;
     gdprInfoNote: string;
@@ -208,14 +215,20 @@ export const TRANSLATIONS: Record<SupportedLocale, TranslationStrings> = {
       defaultCancellation:
         'Las modificaciones o cancelaciones pueden solicitarse hasta 2 horas antes de la hora reservada.',
       mapTitlePrefix: 'Mapa de ubicación de',
+      mapPrivacyTitle: 'Mapa interactivo (OpenStreetMap)',
+      mapPrivacyDesc:
+        'Para proteger tu privacidad, el mapa externo no se carga automáticamente. Al pulsarlo, tu dirección IP se enviará a OpenStreetMap.',
+      loadMapBtn: 'Cargar mapa interactivo',
     },
     footer: {
       locationLink: 'Ubicación',
       privacy: 'Privacidad (RGPD)',
+      terms: 'Términos y condiciones',
       legalNotice: 'Aviso legal',
       cookiesPolicy: 'Política de cookies',
       cookiePrefs: 'Preferencias de cookies',
       gdprRights: 'Tus derechos RGPD',
+      allRightsReserved: 'Todos los derechos reservados',
       adminAria: 'Acceso administración',
     },
     booking: {
@@ -251,8 +264,11 @@ export const TRANSLATIONS: Record<SupportedLocale, TranslationStrings> = {
       notesPlaceholder: 'Preferencia de degradado, notas para el barbero…',
       gdprLabelBefore: 'He leído y acepto la',
       gdprLinkText: 'Política de privacidad (RGPD)',
+      gdprAndTermsConnector: 'y los',
+      termsLinkText: 'Términos y condiciones',
       gdprLabelAfter: 'para el tratamiento de mis datos con el fin de gestionar mi cita.',
-      gdprRequiredError: 'Debes aceptar la Política de privacidad (RGPD) para confirmar tu cita.',
+      gdprRequiredError:
+        'Debes aceptar la Política de privacidad (RGPD) y los Términos y condiciones para confirmar tu cita.',
       gdprInfoNote:
         'Responsable: BlackBox Studio · Finalidad: gestión de citas y notificaciones de reserva · Derechos de acceso, rectificación, supresión y oposición disponibles en cualquier momento.',
       thanksPrefix: '¡Gracias,',
@@ -352,14 +368,20 @@ export const TRANSLATIONS: Record<SupportedLocale, TranslationStrings> = {
       defaultCancellation:
         'Les modificacions o cancel·lacions es poden sol·licitar fins a 2 hores abans de l’hora reservada.',
       mapTitlePrefix: 'Mapa d’ubicació de',
+      mapPrivacyTitle: 'Mapa interactiu (OpenStreetMap)',
+      mapPrivacyDesc:
+        'Per protegir la teva privadesa, el mapa extern no es carrega automàticament. En prémer-lo, la teva adreça IP s’enviarà a OpenStreetMap.',
+      loadMapBtn: 'Carregar mapa interactiu',
     },
     footer: {
       locationLink: 'Ubicació',
       privacy: 'Privadesa (RGPD)',
+      terms: 'Termes i condicions',
       legalNotice: 'Avís legal',
       cookiesPolicy: 'Política de cookies',
       cookiePrefs: 'Preferències de cookies',
       gdprRights: 'Els teus drets RGPD',
+      allRightsReserved: 'Tots els drets reservats',
       adminAria: 'Accés administració',
     },
     booking: {
@@ -395,8 +417,11 @@ export const TRANSLATIONS: Record<SupportedLocale, TranslationStrings> = {
       notesPlaceholder: 'Preferència de degradat, notes per al barber…',
       gdprLabelBefore: 'He llegit i accepto la',
       gdprLinkText: 'Política de privadesa (RGPD)',
+      gdprAndTermsConnector: 'i els',
+      termsLinkText: 'Termes i condicions',
       gdprLabelAfter: 'per al tractament de les meves dades amb la finalitat de gestionar la cita.',
-      gdprRequiredError: 'Has d’acceptar la Política de privadesa (RGPD) per confirmar la cita.',
+      gdprRequiredError:
+        'Has d’acceptar la Política de privadesa (RGPD) i els Termes i condicions per confirmar la cita.',
       gdprInfoNote:
         'Responsable: BlackBox Studio · Finalitat: gestió de cites i avisos de reserva · Pots exercir els teus drets RGPD en qualsevol moment.',
       thanksPrefix: 'Gràcies,',
@@ -496,14 +521,20 @@ export const TRANSLATIONS: Record<SupportedLocale, TranslationStrings> = {
       defaultCancellation:
         'Changes or cancellations may be requested up to 2 hours prior to your scheduled time.',
       mapTitlePrefix: 'Location map for',
+      mapPrivacyTitle: 'Interactive map (OpenStreetMap)',
+      mapPrivacyDesc:
+        'To protect your privacy, the external map does not load automatically. Clicking below sends your IP address to OpenStreetMap.',
+      loadMapBtn: 'Load interactive map',
     },
     footer: {
       locationLink: 'Location',
       privacy: 'Privacy (GDPR)',
+      terms: 'Terms & conditions',
       legalNotice: 'Legal notice',
       cookiesPolicy: 'Cookie policy',
       cookiePrefs: 'Cookie preferences',
       gdprRights: 'Your GDPR rights',
+      allRightsReserved: 'All rights reserved',
       adminAria: 'Admin access',
     },
     booking: {
@@ -539,8 +570,11 @@ export const TRANSLATIONS: Record<SupportedLocale, TranslationStrings> = {
       notesPlaceholder: 'Fade preference, notes for your barber…',
       gdprLabelBefore: 'I have read and accept the',
       gdprLinkText: 'Privacy Policy (GDPR)',
+      gdprAndTermsConnector: 'and the',
+      termsLinkText: 'Terms & Conditions',
       gdprLabelAfter: 'for processing my personal data to manage this appointment.',
-      gdprRequiredError: 'You must accept the Privacy Policy (GDPR) to confirm your booking.',
+      gdprRequiredError:
+        'You must accept the Privacy Policy (GDPR) and Terms & Conditions to confirm your booking.',
       gdprInfoNote:
         'Controller: BlackBox Studio · Purpose: appointment management and booking notifications · You may exercise your GDPR access, rectification, erasure, and objection rights at any time.',
       thanksPrefix: 'Thank you,',
@@ -640,14 +674,20 @@ export const TRANSLATIONS: Record<SupportedLocale, TranslationStrings> = {
       defaultCancellation:
         'Les modifications ou annulations peuvent être demandées jusqu’à 2 heures avant l’heure réservée.',
       mapTitlePrefix: 'Carte de localisation de',
+      mapPrivacyTitle: 'Carte interactive (OpenStreetMap)',
+      mapPrivacyDesc:
+        'Pour protéger votre vie privée, la carte externe ne se charge pas automatiquement. En cliquant, votre adresse IP est envoyée à OpenStreetMap.',
+      loadMapBtn: 'Charger la carte interactive',
     },
     footer: {
       locationLink: 'Adresse',
       privacy: 'Confidentialité (RGPD)',
+      terms: 'Conditions générales',
       legalNotice: 'Mentions légales',
       cookiesPolicy: 'Politique de cookies',
       cookiePrefs: 'Préférences cookies',
       gdprRights: 'Vos droits RGPD',
+      allRightsReserved: 'Tous droits réservés',
       adminAria: 'Accès administration',
     },
     booking: {
@@ -683,8 +723,11 @@ export const TRANSLATIONS: Record<SupportedLocale, TranslationStrings> = {
       notesPlaceholder: 'Préférence de dégradé, remarques pour le barbier…',
       gdprLabelBefore: 'J’ai lu et j’accepte la',
       gdprLinkText: 'Politique de confidentialité (RGPD)',
+      gdprAndTermsConnector: 'et les',
+      termsLinkText: 'Conditions générales',
       gdprLabelAfter: 'concernant le traitement de mes données pour gérer mon rendez-vous.',
-      gdprRequiredError: 'Vous devez accepter la Politique de confidentialité (RGPD) pour confirmer.',
+      gdprRequiredError:
+        'Vous devez accepter la Politique de confidentialité (RGPD) et les Conditions générales pour confirmer.',
       gdprInfoNote:
         'Responsable : BlackBox Studio · Finalité : gestion des rendez-vous et notifications · Droits d’accès, rectification, suppression et opposition garantis à tout moment.',
       thanksPrefix: 'Merci,',
@@ -784,14 +827,20 @@ export const TRANSLATIONS: Record<SupportedLocale, TranslationStrings> = {
       defaultCancellation:
         'Modifiche o cancellazioni possono essere richieste fino a 2 ore prima dell’orario prenotato.',
       mapTitlePrefix: 'Mappa di',
+      mapPrivacyTitle: 'Mappa interattiva (OpenStreetMap)',
+      mapPrivacyDesc:
+        'Per proteggere la tua privacy, la mappa esterna non viene caricata automaticamente. Cliccando, il tuo indirizzo IP verrà inviato a OpenStreetMap.',
+      loadMapBtn: 'Carica mappa interattiva',
     },
     footer: {
       locationLink: 'Dove siamo',
       privacy: 'Privacy (GDPR)',
+      terms: 'Termini e condizioni',
       legalNotice: 'Note legali',
       cookiesPolicy: 'Cookie policy',
       cookiePrefs: 'Preferenze cookie',
       gdprRights: 'I tuoi diritti GDPR',
+      allRightsReserved: 'Tutti i diritti riservati',
       adminAria: 'Accesso admin',
     },
     booking: {
@@ -827,8 +876,11 @@ export const TRANSLATIONS: Record<SupportedLocale, TranslationStrings> = {
       notesPlaceholder: 'Preferenza sfumatura, note per il barbiere…',
       gdprLabelBefore: 'Ho letto e accetto la',
       gdprLinkText: 'Informativa sulla privacy (GDPR)',
+      gdprAndTermsConnector: 'e i',
+      termsLinkText: 'Termini e condizioni',
       gdprLabelAfter: 'per il trattamento dei miei dati ai fini della prenotazione.',
-      gdprRequiredError: 'Devi accettare l’Informativa sulla privacy (GDPR) per confermare.',
+      gdprRequiredError:
+        'Devi accettare l’Informativa sulla privacy (GDPR) e i Termini e condizioni per confermare.',
       gdprInfoNote:
         'Titolare: BlackBox Studio · Finalità: gestione appuntamenti e notifiche · Diritti GDPR di accesso, rettifica, cancellazione e opposizione sempre garantiti.',
       thanksPrefix: 'Grazie,',
@@ -928,14 +980,20 @@ export const TRANSLATIONS: Record<SupportedLocale, TranslationStrings> = {
       defaultCancellation:
         'Änderungen oder Stornierungen können bis zu 2 Stunden vor dem Termin angefragt werden.',
       mapTitlePrefix: 'Standortkarte für',
+      mapPrivacyTitle: 'Interaktive Karte (OpenStreetMap)',
+      mapPrivacyDesc:
+        'Zum Schutz deiner Privatsphäre wird die externe Karte nicht automatisch geladen. Beim Klick wird deine IP-Adresse an OpenStreetMap übermittelt.',
+      loadMapBtn: 'Interaktive Karte laden',
     },
     footer: {
       locationLink: 'Standort',
       privacy: 'Datenschutz (DSGVO)',
+      terms: 'AGB',
       legalNotice: 'Impressum',
       cookiesPolicy: 'Cookie-Richtlinie',
       cookiePrefs: 'Cookie-Einstellungen',
       gdprRights: 'DSGVO-Rechte',
+      allRightsReserved: 'Alle Rechte vorbehalten',
       adminAria: 'Admin-Zugang',
     },
     booking: {
@@ -971,8 +1029,11 @@ export const TRANSLATIONS: Record<SupportedLocale, TranslationStrings> = {
       notesPlaceholder: 'Fade-Wunsch, Hinweise für den Barbier…',
       gdprLabelBefore: 'Ich habe die',
       gdprLinkText: 'Datenschutzerklärung (DSGVO)',
+      gdprAndTermsConnector: 'und die',
+      termsLinkText: 'AGB',
       gdprLabelAfter: 'gelesen und stimme der Verarbeitung meiner Daten zur Terminverwaltung zu.',
-      gdprRequiredError: 'Bitte akzeptiere die Datenschutzerklärung (DSGVO), um fortzufahren.',
+      gdprRequiredError:
+        'Bitte akzeptiere die Datenschutzerklärung (DSGVO) und die AGB, um fortzufahren.',
       gdprInfoNote:
         'Verantwortlicher: BlackBox Studio · Zweck: Terminverwaltung und Buchungsbenachrichtigungen · DSGVO-Rechte auf Auskunft, Berichtigung, Löschung und Widerspruch jederzeit wahrnehmbar.',
       thanksPrefix: 'Danke,',
@@ -1072,14 +1133,20 @@ export const TRANSLATIONS: Record<SupportedLocale, TranslationStrings> = {
       defaultCancellation:
         'يمكن طلب التعديل أو الإلغاء قبل ساعتين على الأقل من موعد الحجز.',
       mapTitlePrefix: 'خريطة موقع',
+      mapPrivacyTitle: 'خريطة تفاعلية (OpenStreetMap)',
+      mapPrivacyDesc:
+        'لحماية خصوصيتك، لا يتم تحميل الخريطة الخارجية تلقائيًا. عند النقر سيتم إرسال عنوان IP الخاص بك إلى OpenStreetMap.',
+      loadMapBtn: 'تحميل الخريطة التفاعلية',
     },
     footer: {
       locationLink: 'الموقع',
       privacy: 'الخصوصية (RGPD)',
+      terms: 'الشروط والأحكام',
       legalNotice: 'إشعار قانوني',
       cookiesPolicy: 'سياسة ملفات الارتباط',
       cookiePrefs: 'تفضيلات ملفات الارتباط',
       gdprRights: 'حقوق حماية البيانات',
+      allRightsReserved: 'جميع الحقوق محفوظة',
       adminAria: 'دخول الإدارة',
     },
     booking: {
@@ -1114,8 +1181,10 @@ export const TRANSLATIONS: Record<SupportedLocale, TranslationStrings> = {
       notesPlaceholder: 'تفضيل التدريج أو ملاحظات للحلاق…',
       gdprLabelBefore: 'قرأت وأوافق على',
       gdprLinkText: 'سياسة الخصوصية (RGPD)',
+      gdprAndTermsConnector: 'و',
+      termsLinkText: 'الشروط والأحكام',
       gdprLabelAfter: 'لمعالجة بياناتي الشخصية بهدف إدارة موعدي.',
-      gdprRequiredError: 'يجب الموافقة على سياسة الخصوصية (RGPD) لتأكيد الحجز.',
+      gdprRequiredError: 'يجب الموافقة على سياسة الخصوصية (RGPD) والشروط والأحكام لتأكيد الحجز.',
       gdprInfoNote:
         'المسؤول: BlackBox Studio · الغرض: إدارة المواعيد وإرسال التأكيدات · يمكنك ممارسة حقوقك في الوصول والتعديل والحذف والاعتراض في أي وقت.',
       thanksPrefix: 'شكرًا لك،',

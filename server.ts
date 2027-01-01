@@ -327,7 +327,7 @@ const publicBookingSchema = z.object({
   gdprAccepted: z.boolean().refine((v) => v === true, {
     message: 'Debes aceptar la Política de privacidad (RGPD) para confirmar tu cita.',
   }),
-  gdprVersion: z.string().trim().max(32).optional().default('1.0'),
+  gdprVersion: z.string().trim().max(32).optional().default('2.0'),
   locale: z.enum(['es', 'ca', 'en', 'fr', 'it', 'de', 'ar']).optional().default('es'),
 });
 
@@ -417,6 +417,12 @@ async function startServer(): Promise<void> {
         reviews: sortReviewsNewestFirst(
           (state.reviews || []).filter((r) => r.status === 'published'),
         ),
+        legalInfo: {
+          legalName: state.receiptSettings?.legalName || state.studio.name,
+          cif: state.receiptSettings?.cif || '',
+          vatIncluded: state.receiptSettings?.vatIncluded ?? true,
+          vatRate: state.receiptSettings?.vatRate ?? 21,
+        },
       }));
       res.json(data);
     }),

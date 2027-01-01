@@ -36,7 +36,8 @@ type AppRoute =
   | { mode: 'admin' }
   | { mode: 'manage'; token: string }
   | { mode: 'reset'; token: string }
-  | { mode: 'tv'; token: string };
+  | { mode: 'tv'; token: string }
+  | { mode: 'legal'; tab: LegalTabId };
 
 function parseAppRoute(): AppRoute {
   const { pathname, search, hash } = window.location;
@@ -46,6 +47,8 @@ function parseAppRoute(): AppRoute {
   }
   const tvHashMatch = /^#tv\/([a-f0-9]{16,128})$/i.exec(hash);
   if (tvHashMatch) return { mode: 'tv', token: tvHashMatch[1] };
+  const legalMatch = /^#legal\/(privacy|terms|legal|cookies|rights)$/i.exec(hash);
+  if (legalMatch) return { mode: 'legal', tab: legalMatch[1].toLowerCase() as LegalTabId };
   if (hash === '#admin') return { mode: 'admin' };
   const manageMatch = /^#cita\/([a-f0-9]{24,64})$/i.exec(hash);
   if (manageMatch) return { mode: 'manage', token: manageMatch[1] };
@@ -76,7 +79,7 @@ export default function App() {
 
   // Sync <html lang> & <html dir> when viewing the public site
   useEffect(() => {
-    const meta = getLocaleMeta(mode === 'public' ? locale : 'es');
+    const meta = getLocaleMeta(mode === 'public' || mode === 'legal' ? locale : 'es');
     document.documentElement.lang = meta.code;
     document.documentElement.dir = meta.dir;
   }, [locale, mode]);
@@ -195,6 +198,30 @@ export default function App() {
     );
   }
 
+  if (route.mode === 'legal') {
+    if (!catalog) {
+      return (
+        <div className="min-h-screen bg-[#0E0E10] flex items-center justify-center gap-2 text-sm text-[#9A98A3]">
+          <Loader2 className="w-4 h-4 animate-spin text-[#C8A97E]" />
+          <span>{TRANSLATIONS[locale].loadingStudio}</span>
+        </div>
+      );
+    }
+    return (
+      <>
+        <SeoHead catalog={catalog} locale={locale} />
+        <LegalModal
+          studio={catalog.studio}
+          legalInfo={catalog.legalInfo}
+          locale={locale}
+          initialTab={route.tab}
+          standalone
+          onClose={backToSite}
+        />
+      </>
+    );
+  }
+
   if (route.mode === 'admin') {
     return (
       <>
@@ -257,6 +284,7 @@ export default function App() {
       <PublicView
         catalog={catalog}
         locale={locale}
+        allowThirdPartyEmbeds={cookieConsent?.preferences ?? false}
         onLocaleChange={handleLocaleChange}
         onBookService={openBooking}
         onOpenAdmin={openAdmin}
@@ -275,6 +303,7 @@ export default function App() {
             setBookingBarberId(null);
           }}
           onOpenPrivacy={() => setLegalTab('privacy')}
+          onOpenTerms={() => setLegalTab('terms')}
           onBooked={() => {
             loadCatalog();
           }}
@@ -284,6 +313,7 @@ export default function App() {
       {legalTab && (
         <LegalModal
           studio={catalog.studio}
+          legalInfo={catalog.legalInfo}
           locale={locale}
           initialTab={legalTab}
           onClose={() => setLegalTab(null)}

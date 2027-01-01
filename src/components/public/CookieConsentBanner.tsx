@@ -2,8 +2,9 @@ import { useState } from 'react';
 import { Cookie, ShieldCheck, SlidersHorizontal, X } from 'lucide-react';
 import { TRANSLATIONS, type SupportedLocale } from '../../lib/i18n.ts';
 
-export const COOKIE_CONSENT_VERSION = '1.0';
+export const COOKIE_CONSENT_VERSION = '2.0';
 const CONSENT_STORAGE_KEY = 'blackbox_cookie_consent';
+const MAX_CONSENT_AGE_MS = 1000 * 60 * 60 * 24 * 365; // 12 months (AEPD guidance)
 
 export interface CookieConsentState {
   version: string;
@@ -18,18 +19,21 @@ export function loadCookieConsent(): CookieConsentState | null {
     const raw = window.localStorage.getItem(CONSENT_STORAGE_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as Partial<CookieConsentState>;
+    const decidedMs = parsed?.decidedAt ? Date.parse(parsed.decidedAt) : NaN;
     if (
       parsed &&
       parsed.version === COOKIE_CONSENT_VERSION &&
       typeof parsed.preferences === 'boolean' &&
-      typeof parsed.analytics === 'boolean'
+      typeof parsed.analytics === 'boolean' &&
+      Number.isFinite(decidedMs) &&
+      Date.now() - decidedMs < MAX_CONSENT_AGE_MS
     ) {
       return {
         version: COOKIE_CONSENT_VERSION,
         necessary: true,
         preferences: parsed.preferences,
         analytics: parsed.analytics,
-        decidedAt: parsed.decidedAt || new Date().toISOString(),
+        decidedAt: parsed.decidedAt!,
       };
     }
   } catch {
@@ -73,7 +77,8 @@ export function CookieConsentBanner({
 }: CookieConsentBannerProps) {
   const t = TRANSLATIONS[locale].cookies;
   const [configuring, setConfiguring] = useState(forceOpen);
-  const [preferences, setPreferences] = useState(initialConsent?.preferences ?? true);
+  // Per AEPD / GDPR opt-in rules, optional categories default to unchecked when no prior choice exists
+  const [preferences, setPreferences] = useState(initialConsent?.preferences ?? false);
   const [analytics, setAnalytics] = useState(initialConsent?.analytics ?? false);
 
   function commit(pref: boolean, an: boolean) {
@@ -148,7 +153,7 @@ export function CookieConsentBanner({
                   />
                 </div>
                 <p className="mt-1 text-[11px] text-[#9A98A3] leading-relaxed">
-                  {t.preferencesDesc}
+                  {t.preferencesDesc} {locale === 'es' ? 'Incluye la carga automática del mapa interactivo (OpenStreetMap).' : locale === 'ca' ? 'Inclou la càrrega automàtica del mapa interactiu (OpenStreetMap).' : ''}
                 </p>
               </div>
             </label>
@@ -172,13 +177,14 @@ export function CookieConsentBanner({
           </div>
         )}
 
+        {/* Equal visual prominence for Reject vs Accept per AEPD Cookie Guide */}
         <div className="mt-4 flex flex-wrap items-center justify-end gap-2.5">
           {!configuring ? (
             <>
               <button
                 type="button"
                 onClick={() => setConfiguring(true)}
-                className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium text-[#D0CED7] hover:text-[#F4F3EF] border border-[#2F2F3A] hover:border-[#4B4B5C] transition-colors cursor-pointer whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 px-4 py-2.5 text-xs font-semibold text-[#D0CED7] hover:text-[#F4F3EF] border border-[#3F3F4D] bg-transparent hover:bg-[#1C1C22] transition-colors cursor-pointer whitespace-nowrap"
               >
                 <SlidersHorizontal className="w-3.5 h-3.5" />
                 <span>{t.customize}</span>
@@ -186,14 +192,14 @@ export function CookieConsentBanner({
               <button
                 type="button"
                 onClick={() => commit(false, false)}
-                className="px-4 py-2 text-xs font-semibold text-[#F4F3EF] border border-[#3F3F4D] bg-[#1C1C22] hover:bg-[#25252D] transition-colors cursor-pointer whitespace-nowrap"
+                className="px-5 py-2.5 text-xs font-semibold text-[#F4F3EF] border border-[#C8A97E]/70 bg-[#1C1C22] hover:bg-[#272730] transition-colors cursor-pointer whitespace-nowrap"
               >
                 {t.essentialOnly}
               </button>
               <button
                 type="button"
                 onClick={() => commit(true, true)}
-                className="px-5 py-2 text-xs font-semibold text-[#0E0E10] bg-[#C8A97E] hover:bg-[#D6BC96] transition-colors cursor-pointer whitespace-nowrap"
+                className="px-5 py-2.5 text-xs font-semibold text-[#0E0E10] border border-[#C8A97E] bg-[#C8A97E] hover:bg-[#D6BC96] transition-colors cursor-pointer whitespace-nowrap"
               >
                 {t.acceptAll}
               </button>
@@ -203,14 +209,14 @@ export function CookieConsentBanner({
               <button
                 type="button"
                 onClick={() => commit(false, false)}
-                className="px-4 py-2 text-xs font-semibold text-[#F4F3EF] border border-[#3F3F4D] bg-[#1C1C22] hover:bg-[#25252D] transition-colors cursor-pointer whitespace-nowrap"
+                className="px-5 py-2.5 text-xs font-semibold text-[#F4F3EF] border border-[#C8A97E]/70 bg-[#1C1C22] hover:bg-[#272730] transition-colors cursor-pointer whitespace-nowrap"
               >
                 {t.essentialOnly}
               </button>
               <button
                 type="button"
                 onClick={() => commit(preferences, analytics)}
-                className="px-5 py-2 text-xs font-semibold text-[#0E0E10] bg-[#C8A97E] hover:bg-[#D6BC96] transition-colors cursor-pointer whitespace-nowrap"
+                className="px-5 py-2.5 text-xs font-semibold text-[#0E0E10] border border-[#C8A97E] bg-[#C8A97E] hover:bg-[#D6BC96] transition-colors cursor-pointer whitespace-nowrap"
               >
                 {t.savePrefs}
               </button>

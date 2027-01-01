@@ -38,6 +38,7 @@ interface BookingModalProps {
   initialBarberId?: string | null;
   onClose: () => void;
   onOpenPrivacy: () => void;
+  onOpenTerms?: () => void;
   onBooked?: (appointment: Appointment) => void;
 }
 
@@ -50,9 +51,10 @@ export function BookingModal({
   initialBarberId = null,
   onClose,
   onOpenPrivacy,
+  onOpenTerms,
   onBooked,
 }: BookingModalProps) {
-  const { studio, services, barbers } = catalog;
+  const { studio, services, barbers, legalInfo } = catalog;
   const t = TRANSLATIONS[locale].booking;
   const isRtl = getLocaleMeta(locale).dir === 'rtl';
 
@@ -139,7 +141,7 @@ export function BookingModal({
             email,
             notes,
             gdprAccepted: true,
-            gdprVersion: '1.0',
+            gdprVersion: '2.0',
             locale,
           }),
         },
@@ -569,13 +571,31 @@ export function BookingModal({
                       className="text-[#C8A97E] hover:underline font-medium cursor-pointer"
                     >
                       {t.gdprLinkText}
-                    </button>{' '}
+                    </button>
+                    {onOpenTerms && (
+                      <>
+                        {' '}
+                        {t.gdprAndTermsConnector}{' '}
+                        <button
+                          type="button"
+                          onClick={onOpenTerms}
+                          className="text-[#C8A97E] hover:underline font-medium cursor-pointer"
+                        >
+                          {t.termsLinkText}
+                        </button>
+                      </>
+                    )}{' '}
                     {t.gdprLabelAfter} *
                   </span>
                 </label>
                 <p className="text-[11px] leading-relaxed text-[#7F7D8A] flex items-start gap-2">
                   <ShieldCheck className="w-3.5 h-3.5 text-[#C8A97E]/80 shrink-0 mt-0.5" />
-                  <span>{t.gdprInfoNote}</span>
+                  <span>
+                    {legalInfo?.legalName
+                      ? `${legalInfo.legalName}${legalInfo.cif ? ` (NIF/CIF: ${legalInfo.cif})` : ''} · `
+                      : ''}
+                    {t.gdprInfoNote}
+                  </span>
                 </p>
               </div>
             </form>

@@ -9,6 +9,7 @@ import {
   Menu,
   MessageCircle,
   Phone,
+  ShieldCheck,
   X,
 } from 'lucide-react';
 import type { PublicCatalogResponse, Service } from '../../types.ts';
@@ -53,6 +54,7 @@ function safeExternalUrl(url: string | undefined, fallback: string): string {
 interface PublicViewProps {
   catalog: PublicCatalogResponse;
   locale: SupportedLocale;
+  allowThirdPartyEmbeds?: boolean;
   onLocaleChange: (next: SupportedLocale) => void;
   onBookService: (service: Service | null, barberId?: string | null) => void;
   onOpenAdmin: () => void;
@@ -63,6 +65,7 @@ interface PublicViewProps {
 export function PublicView({
   catalog,
   locale,
+  allowThirdPartyEmbeds = false,
   onLocaleChange,
   onBookService,
   onOpenAdmin,
@@ -72,6 +75,8 @@ export function PublicView({
   const { studio, categories, services, barbers, chairs } = catalog;
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [mapLoaded, setMapLoaded] = useState(false);
+  const showExternalMap = allowThirdPartyEmbeds || mapLoaded;
 
   const t = TRANSLATIONS[locale];
   const isRtl = getLocaleMeta(locale).dir === 'rtl';
@@ -392,13 +397,46 @@ export function PublicView({
             <div className="lg:col-span-7 flex flex-col">
               <div className="flex-1 min-h-[360px] lg:min-h-[460px] bg-[#151519] border border-[#272730] overflow-hidden flex flex-col">
                 <div className="flex-1 relative bg-[#121216]">
-                  <iframe
-                    title={`${t.location.mapTitlePrefix} ${studio.name}`}
-                    src={OSM_EMBED_URL}
-                    loading="lazy"
-                    referrerPolicy="no-referrer-when-downgrade"
-                    className="w-full h-full min-h-[320px] border-0"
-                  />
+                  {showExternalMap ? (
+                    <iframe
+                      title={`${t.location.mapTitlePrefix} ${studio.name}`}
+                      src={OSM_EMBED_URL}
+                      loading="lazy"
+                      referrerPolicy="no-referrer-when-downgrade"
+                      className="w-full h-full min-h-[320px] border-0"
+                    />
+                  ) : (
+                    <div className="w-full h-full min-h-[320px] flex flex-col items-center justify-center text-center px-6 py-10 gap-4 bg-[#121216]">
+                      <div className="w-12 h-12 rounded-full bg-[#1C1C22] border border-[#2F2F3A] flex items-center justify-center">
+                        <ShieldCheck className="w-5 h-5 text-[#C8A97E]" />
+                      </div>
+                      <div className="space-y-1.5 max-w-md">
+                        <h3 className="text-sm font-semibold text-[#F4F3EF]">
+                          {t.location.mapPrivacyTitle}
+                        </h3>
+                        <p className="text-xs leading-relaxed text-[#9A98A3]">
+                          {t.location.mapPrivacyDesc}
+                        </p>
+                      </div>
+                      <div className="flex flex-wrap items-center justify-center gap-2.5">
+                        <button
+                          type="button"
+                          onClick={() => setMapLoaded(true)}
+                          className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold text-[#0E0E10] bg-[#C8A97E] hover:bg-[#D6BC96] transition-colors cursor-pointer"
+                        >
+                          <MapPin className="w-3.5 h-3.5" />
+                          <span>{t.location.loadMapBtn}</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={onOpenCookiePrefs}
+                          className="px-4 py-2 text-xs font-medium text-[#D0CED7] border border-[#2F2F3A] hover:border-[#C8A97E]/60 transition-colors cursor-pointer"
+                        >
+                          {t.footer.cookiePrefs}
+                        </button>
+                      </div>
+                    </div>
+                  )}
                 </div>
                 <div className="px-5 py-3.5 bg-[#121216] border-t border-[#272730] flex flex-wrap items-center justify-between gap-3 text-xs">
                   <div className="flex items-center gap-2 text-[#A9A7B2]">
@@ -606,7 +644,7 @@ export function PublicView({
             <div className="flex flex-col sm:flex-row items-center gap-4 sm:gap-6">
               <BrandLogo name={studio.name} logoUrl={studio.logoUrl} size="sm" />
               <span className="text-xs text-[#9A98A3]">
-                © {new Date().getFullYear()} {studio.name} · {studio.city}
+                © {new Date().getFullYear()} {studio.name} — {t.footer.allRightsReserved} · {studio.city}
               </span>
             </div>
             <div className="flex flex-wrap items-center justify-center gap-4 text-xs text-[#9A98A3]">
@@ -682,6 +720,13 @@ export function PublicView({
               className="hover:text-[#C8A97E] transition-colors cursor-pointer"
             >
               {t.footer.privacy}
+            </button>
+            <button
+              type="button"
+              onClick={() => onOpenLegal('terms')}
+              className="hover:text-[#C8A97E] transition-colors cursor-pointer"
+            >
+              {t.footer.terms}
             </button>
             <button
               type="button"
